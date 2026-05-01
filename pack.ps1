@@ -1,0 +1,67 @@
+# pack.ps1 — repackage the blpapi-expert skill into a fresh .skill bundle.
+#
+# Run from the repository root:
+#     .\pack.ps1
+#
+# What it does:
+#   1. Copies blpapi-expert/ to a temp staging folder.
+#   2. Excludes any *.zip files anywhere in the tree (defensive — test
+#      fixtures and build leftovers should never end up in the bundle).
+#   3. Forces OneDrive to materialize every text/script file before zipping
+#      so cloud placeholders don't sneak into the bundle.
+#   4. Runs Compress-Archive on the staged folder.
+#   5. Renames the resulting .zip to blpapi-expert.skill at the repo root.
+#   6. Wipes the staging folder.
+#
+# Why a staging folder: Compress-Archive doesn't support file exclusion
+# patterns, and OneDrive cloud placeholders confuse it if you zip from
+# the live source folder. Staging is the simplest workaround.
+
+$ErrorActionPreference = "Stop"
+
+$repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$src      = Join-Path $repoRoot "blpapi-expert"
+$stage    = Join-Path $env:TEMP "blpapi-expert-stage"
+$dest     = Join-Path $repoRoot "blpapi-expert.skill"
+
+if (-not (Test-Path $src)) {
+    throw "Source folder not found: $src"
+}
+
+# Force OneDrive materialization on the source tree so we don't zip
+# cloud placeholders. attrib -P +U is the OneDrive "always keep on this
+# device" flag — equivalent to right-click → Always keep on this device.
+attrib -P +U "$src\*" /S 2>&1 | Out-Null
+
+# Clean any prior staging and rebuild
+if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+$null = New-Item -ItemType Directory -Path $stage
+
+# robocopy /E = include empty dirs; /XF "*.zip" = exclude zip files
+# anywhere in the tree (excludes top-level test fixtures and leftover
+# build zips).
+robocopy $src "$stage\blpapi-expert" /E /XF "*.zip" | Out-Null
+
+# Sanity check — the staged copy should have files in it.
+$stagedCount = (Get-ChildItem -Recurse -File "$stage\blpapi-expert").Count
+if ($stagedCount -lt 10) {
+    throw "Staging produced only $stagedCount files — something is wrong."
+}
+
+# Compress-Archive uses .zip extension only; rename after the fact.
+$tempZip = "$dest.zip"
+if (Test-Path $tempZip) { Remove-Item -Force $tempZip }
+if (Test-Path $dest)    { Remove-Item -Force $dest }
+
+# Use \* so the zip's top-level entries are SKILL.md, references/, assets/, etc.
+# claude.ai's upload UI rejects archives with a wrapper directory at the top.
+Compress-Archive -Path "$stage\blpapi-expert\*" -DestinationPath $tempZip -Force
+Rename-Item $tempZip $dest
+
+# Verify and report
+$item = Get-Item $dest
+$sizeKb = [Math]::Round($item.Length / 1024, 1)
+Write-Host "OK: $($item.Name) — ${sizeKb} KB ($stagedCount files)"
+
+# Wipe staging
+Remove-Item -Recurse -Force $stage

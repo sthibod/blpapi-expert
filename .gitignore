@@ -35,3 +35,7 @@ archive/
 # Backup copies of a prior .skill bundle, if you snapshot one manually
 # before repacking. Never ship.
 blpapi-expert.skill.v*-backup
+
+# Local-only project config. Points into a confidential personal vault,
+# so it must never be published to the public repo.
+/CLAUDE.md

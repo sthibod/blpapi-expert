@@ -4,7 +4,7 @@ Time-series data via `HistoricalDataRequest` against `//blp/refdata`. The natura
 
 Sources: `schema_refdata.txt` §`Operation: HistoricalDataRequest` (authoritative); `developer_guide.md` §15.4 (BDH parameter ↔ Element mapping); `assets/examples/snippets/requestresponse/HistoricalDataRequest.py` (Bloomberg-authored).
 
-## Request shape (authoritative — from schema)
+## Request shape (authoritative, from schema)
 
 ```
 HistoricalDataRequest:
@@ -40,20 +40,19 @@ HistoricalDataRequest:
   overrides                   FieldOverride []  see references/overrides.md
 ```
 
-`startDate` and `endDate` are typed STRING in the schema, not DATETIME — Bloomberg parses them server-side. Required for any meaningful request (the schema marks them optional, but a request with neither will fail or return nothing useful).
+`startDate` and `endDate` are typed STRING in the schema, not DATETIME, Bloomberg parses them server-side. Required for any meaningful request (the schema marks them optional, but a request with neither will fail or return nothing useful).
 
 ## Canonical xbbg pattern
 
-xbbg 1.x — use **canonical Bloomberg element names** as kwargs.
+xbbg 1.x: use **canonical Bloomberg element names** as kwargs.
 Excel-shorthand aliases (`Per`, `Currency`, `Days`, `Fill`) were added
-in 1.2.0 and **are not present on 1.1.x** (calling them raises
-`BlpValidationError: element '<X>' not found`). Canonical names
-work on every 1.x release.
+in 1.2.0 and **are not present on 1.1.x** (calling them is rejected as
+an unrecognized element). Canonical names work on every 1.x release.
 
 ```python
 from xbbg import blp
 
-# 5-year weekly closes — canonical names, pandas backend.
+# 5-year weekly closes, canonical names, pandas backend.
 df = blp.bdh(
     tickers="SPX Index",
     flds="PX_LAST",
@@ -73,7 +72,7 @@ request.set("endDate",   "20260430")
 
 This is a recurring trip-up when switching between layers.
 
-## Default response shape — long format
+## Default response shape: long format
 
 `bdh` returns four columns under the default `Format.LONG`:
 
@@ -85,7 +84,7 @@ SPX Index         2026-03-03   PX_LAST    263.75
 ```
 
 Unlike `bdp`, `bdh`'s `value` column is **already typed** as `double`
-under default `LONG` — no per-cell coercion needed for numeric
+under default `LONG`, no per-cell coercion needed for numeric
 fields. `date` is `date32[day]` (pyarrow date type) under narwhals;
 under `backend="pandas"` it surfaces as a Python date object
 (dtype `object`).
@@ -104,14 +103,14 @@ df_wide = df_long.pivot(index="date", columns=["ticker", "field"],
                         values="value")
 ```
 
-## Periodicity — two interacting elements
+## Periodicity: two interacting elements
 
-`periodicitySelection` picks the bucket size (daily / weekly / monthly / quarterly / semi-annually / yearly). `periodicityAdjustment` picks how the buckets align — ACTUAL (calendar dates as-is), CALENDAR (align to standard calendar boundaries), or FISCAL (align to the issuer's fiscal year). Default is CALENDAR.
+`periodicitySelection` picks the bucket size (daily / weekly / monthly / quarterly / semi-annually / yearly). `periodicityAdjustment` picks how the buckets align, ACTUAL (calendar dates as-is), CALENDAR (align to standard calendar boundaries), or FISCAL (align to the issuer's fiscal year). Default is CALENDAR.
 
 The ACTUAL vs CALENDAR distinction matters most for monthly-and-above requests:
 
 - `MONTHLY` + `CALENDAR` returns end-of-month values (Mar 31, Apr 30, May 31, ...).
-- `MONTHLY` + `ACTUAL` returns one value per *period of 30 days* starting from `startDate`. If `startDate` is 2024-01-15, you get 2024-01-15, 2024-02-15, 2024-03-15, ... — anchored on your start date, not the calendar.
+- `MONTHLY` + `ACTUAL` returns one value per *period of 30 days* starting from `startDate`. If `startDate` is 2024-01-15, you get 2024-01-15, 2024-02-15, 2024-03-15, ..., anchored on your start date, not the calendar.
 
 For most analyst workflows you want CALENDAR. For backtests anchored on a specific date you may want ACTUAL.
 
@@ -120,7 +119,7 @@ For most analyst workflows you want CALENDAR. For backtests anchored on a specif
 **Excel-shorthand kwarg compatibility on xbbg 1.x.** `Per`, `PerAdj`,
 `Currency`, `Days`, `Fill`, `Points`, `CshAdjNormal`, `CshAdjAbnormal`,
 `CapChg`, `UseDPDF`, `Calendar` all map to canonical Bloomberg
-elements via xbbg's alias table — but only on **1.2.0+**. On 1.1.x
+elements via xbbg's alias table, but only on **1.2.0+**. On 1.1.x
 they raise `BlpValidationError: element '<X>' not found`. Always
 prefer canonical names (`periodicitySelection`,
 `periodicityAdjustment`, `currency`, `nonTradingDayFillOption`,
@@ -143,9 +142,9 @@ df = blp.bdh("SPX Index", "PX_LAST",
 
 This is FX translation, **not hedging**. A EUR investor's actual P&L using these values still includes USD/EUR moves. For a true FX-hedged series, switch to a published hedged-index ticker (e.g., index family + `H` suffix or vendor-specific like `M1WDH Index`). See `references/overrides.md` §"Currency: conversion vs hedging" for the full discussion.
 
-`currency` is a top-level element, not a field override. Don't confuse with `EQY_FUND_CRNCY` (a field override that controls what currency *fundamental fields* report in — a different concept).
+`currency` is a top-level element, not a field override. Don't confuse with `EQY_FUND_CRNCY` (a field override that controls what currency *fundamental fields* report in, a different concept).
 
-## Adjustment overrides — split / dividend / DPDF
+## Adjustment overrides: split / dividend / DPDF
 
 Default behavior follows the user's `DPDF<GO>` Terminal setting. xbbg 1.x
 exposes two equivalent ways to control it.
@@ -162,7 +161,7 @@ df = blp.bdh("AAPL US Equity", "PX_LAST",
 
 | `adjust=` value | Effect |
 |---|---|
-| `"all"` | Total return — split + normal + abnormal dividends adjusted |
+| `"all"` | Total return: split + normal + abnormal dividends adjusted |
 | `"dvd"` | Cash dividends only (normal + abnormal) |
 | `"split"` | Splits only |
 | `"-"` | Raw / unadjusted prices |
@@ -181,7 +180,7 @@ To set each adjustment knob independently, set
 | Total return (split + cash dividends) | `adjustmentFollowDPDF=False, adjustmentSplit=True, adjustmentNormal=True, adjustmentAbnormal=True` |
 | Split-only adjusted | `adjustmentFollowDPDF=False, adjustmentSplit=True, adjustmentNormal=False, adjustmentAbnormal=False` |
 | Raw / unadjusted prices | `adjustmentFollowDPDF=False, adjustmentSplit=False, adjustmentNormal=False, adjustmentAbnormal=False` |
-| Honor user's Terminal default | `adjustmentFollowDPDF=True` (or omit — it's the default) |
+| Honor user's Terminal default | `adjustmentFollowDPDF=True` (or omit, it's the default) |
 
 `adjustmentAbnormal` covers special dividends, capital gains, return of capital, rights redemptions, spin-off cash. `adjustmentNormal` covers regular cash dividends. They're separate so you can include/exclude each independently, but most "total-return" workflows want both.
 
@@ -203,7 +202,7 @@ Auditability tip: the same field returns *different values* depending on adjustm
 
 For most analyst workflows, leave both at default (`ACTIVE_DAYS_ONLY` + nothing to fill). Adjust when aligning across multiple securities with different trading calendars (e.g., comparing US and EU equities week-by-week).
 
-For multi-security alignment, `calendarCodeOverride` is a cleaner solution — pin all securities to a specific country's trading calendar:
+For multi-security alignment, `calendarCodeOverride` is a cleaner solution: pin all securities to a specific country's trading calendar:
 
 ```python
 request.set("calendarCodeOverride", "US")  # CDR<GO> codes
@@ -213,7 +212,7 @@ request.set("calendarCodeOverride", "US")  # CDR<GO> codes
 
 `pricingOption` is for fixed-income time series. Default is `PRICING_OPTION_YIELD` for bonds (returns yields), `PRICING_OPTION_PRICE` returns clean prices. For equities and indices this element is ignored.
 
-## Response shape — raw blpapi
+## Response shape: raw blpapi
 
 For `HistoricalDataRequest` at the raw blpapi layer:
 
@@ -232,30 +231,30 @@ securityData (sequence, one entry per security)
 
 `fieldData` is itself a sequence (one entry per date). Each entry is a record with the date plus all requested fields. This is the opposite of `ReferenceDataRequest`, where `fieldData` is a flat record. SKILL.md has the full explanation; the practical rule is: if you're iterating `fieldData` for a reference request, or treating it flat for a historical one, you've crossed the wires.
 
-When using xbbg 1.x, the parsing is done for you — `bdh` returns a long-format DataFrame with columns `[ticker, date, field, value]` (see "Default response shape" above). The 0.x-style multi-level columns (`(ticker, field)`) layout is reachable via `format=Format.SEMI_LONG` or by pivoting the long result.
+When using xbbg 1.x, the parsing is done for you, `bdh` returns a long-format DataFrame with columns `[ticker, date, field, value]` (see "Default response shape" above). The 0.x-style multi-level columns (`(ticker, field)`) layout is reachable via `format=Format.SEMI_LONG` or by pivoting the long result.
 
 ## Multi-security historical requests
 
-`HistoricalDataRequest` accepts multiple securities. The response gets larger, and PARTIAL_RESPONSE events become routine (drain to RESPONSE — see SKILL.md). Each security gets its own `securityData[i]` with its own `fieldData` sequence.
+`HistoricalDataRequest` accepts multiple securities. The response gets larger, and PARTIAL_RESPONSE events become routine (drain to RESPONSE, see SKILL.md). Each security gets its own `securityData[i]` with its own `fieldData` sequence.
 
-When tickers have different trading calendars (US equity vs European equity vs EM), the dates won't align without `calendarCodeOverride` or `nonTradingDayFillOption`. xbbg's `bdh` will return a DataFrame with NaN cells where dates don't align — easy to overlook, hard to debug downstream.
+When tickers have different trading calendars (US equity vs European equity vs EM), the dates won't align without `calendarCodeOverride` or `nonTradingDayFillOption`. xbbg's `bdh` will return a DataFrame with NaN cells where dates don't align, easy to overlook, hard to debug downstream.
 
 For very large multi-security requests, batch (~50 securities per request) similar to `ReferenceDataRequest`. See `references/reference_data.md` §"Multi-security batching".
 
 ## Common gotchas
 
 - **Date format mismatch.** xbbg accepts `"2024-01-15"`; raw blpapi wants `"20240115"`. Mixing the two layers without translating fails silently (raw blpapi treats the dashed string as invalid and returns nothing).
-- **Default DPDF behavior.** With no adjustment settings, you inherit the user's Terminal DPDF setting — which means *the same script gives different values for different users*. Set `adjustmentFollowDPDF=False` and pin the three booleans explicitly for reproducibility.
+- **Default DPDF behavior.** With no adjustment settings, you inherit the user's Terminal DPDF setting, which means *the same script gives different values for different users*. Set `adjustmentFollowDPDF=False` and pin the three booleans explicitly for reproducibility.
 - **Empty `fieldData` is not always an error.** A historical request for a field that doesn't apply to a security (e.g., `EQY_DVD_YLD_IND` on an index) returns no data points without raising. Check `fieldExceptions` (see `references/errors.md`).
 - **5 days of weekly data.** A request for 5 weeks of weekly data with `endDate=today` may return 4 or 6 rows depending on whether the period boundary lands on a non-trading day. Don't assume exact row count; iterate by date.
-- **Adjustment settings change values, not row count.** A split-adjusted series and an unadjusted series have the same dates and the same shape — but different values. If you're caching, key the cache on the adjustment combination too.
+- **Adjustment settings change values, not row count.** A split-adjusted series and an unadjusted series have the same dates and the same shape, but different values. If you're caching, key the cache on the adjustment combination too.
 - **FISCAL adjustment with non-fundamental fields.** `periodicityAdjustment=FISCAL` on `PX_LAST` doesn't crash but doesn't do anything meaningful either. Only useful with fundamental fields.
 
 ## Cross-references
 
-- `references/overrides.md` — currency translation vs hedging, adjustment overrides, fundamental period overrides.
-- `references/reference_data.md` — point-in-time fields and the field catalog.
-- `references/errors.md` — `fieldExceptions`, `PARTIAL_RESPONSE` handling.
-- `references/tickers_yellow_keys.md` — ticker formatting, especially for index and futures continuation tickers.
-- `assets/schemas/schema_refdata.txt` §`Operation: HistoricalDataRequest` — authoritative element list.
-- `assets/examples/snippets/requestresponse/HistoricalDataRequest.py` — canonical request build + response parse.
+- `references/overrides.md`: currency translation vs hedging, adjustment overrides, fundamental period overrides.
+- `references/reference_data.md`: point-in-time fields and the field catalog.
+- `references/errors.md`: `fieldExceptions`, `PARTIAL_RESPONSE` handling.
+- `references/tickers_yellow_keys.md`: ticker formatting, especially for index and futures continuation tickers.
+- `assets/schemas/schema_refdata.txt` §`Operation: HistoricalDataRequest`: authoritative element list.
+- `assets/examples/snippets/requestresponse/HistoricalDataRequest.py`: canonical request build + response parse.

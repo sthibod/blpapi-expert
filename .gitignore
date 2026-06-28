@@ -22,16 +22,16 @@ desktop.ini
 blpapi-expert-stage/
 
 # Leftover build zips at the repo root (assets.zip, references.zip, etc.)
-# from earlier iterations — should not ship.
+# from earlier iterations, should not ship.
 /assets.zip
 /references.zip
 
-# Build context — planning docs, source materials, validation outputs,
+# Build context: planning docs, source materials, validation outputs,
 # session exports, e2e test apps. Useful for forks but not part of the
 # published skill. Includes Bloomberg-attached test outputs and the
 # Bloomberg developer guide PDF (redistributable only with a license).
 archive/
 
-# Backup copy of the previous .skill bundle (created by pack.ps1
-# rollback path). Never ship.
+# Backup copies of a prior .skill bundle, if you snapshot one manually
+# before repacking. Never ship.
 blpapi-expert.skill.v*-backup

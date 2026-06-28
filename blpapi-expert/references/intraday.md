@@ -2,8 +2,8 @@
 
 Two distinct request types on `//blp/refdata`:
 
-- `IntradayBarRequest` — OHLCV bars at fixed intervals (1-minute, 5-minute, 1-hour, etc.).
-- `IntradayTickRequest` — every individual tick (trade, bid, ask) at sub-bar resolution.
+- `IntradayBarRequest`: OHLCV bars at fixed intervals (1-minute, 5-minute, 1-hour, etc.).
+- `IntradayTickRequest`: every individual tick (trade, bid, ask) at sub-bar resolution.
 
 Both have a hard depth limit and a different shape than `ReferenceDataRequest` / `HistoricalDataRequest`.
 
@@ -52,13 +52,13 @@ import datetime as dt
 # Single-day bars
 bars = blp.bdib(
     ticker="AAPL US Equity",
-    dt="2026-04-30",        # session date — string or date / datetime
+    dt="2026-04-30",        # session date, string or date / datetime
     typ="TRADE",             # event type
     interval=5,              # 5-minute bars (minutes by default)
     backend="pandas",
 )
 
-# Multi-day window — use start_datetime / end_datetime instead of dt
+# Multi-day window: use start_datetime / end_datetime instead of dt
 bars = blp.bdib(
     ticker="AAPL US Equity",
     start_datetime="2026-04-28 09:30",
@@ -71,13 +71,13 @@ bars = blp.bdib(
 
 `bdib` parameters on xbbg 1.x:
 
-- `dt` — single-day shorthand. Accepts ISO string, `datetime.date`, `datetime.datetime`.
-- `start_datetime` / `end_datetime` — explicit multi-day window.
-- `session` — named trading session (default `"allday"`). Ignored when explicit datetimes are given.
-- `typ` — event type (`TRADE`, `BID`, `ASK`, `MID_PRICE`, ...).
-- `interval` — bar size in minutes (default 1). For sub-minute bars, pass `intervalHasSeconds=True` and `interval` in seconds.
-- `request_tz` — how naive input datetimes are interpreted (`"UTC"` default, `"local"`, `"exchange"`, `"NY"`/`"LN"`/`"TK"`/`"HK"`, an IANA zone, or another ticker).
-- `output_tz` — relabel the `time` column to this zone (same instants).
+- `dt`: single-day shorthand. Accepts ISO string, `datetime.date`, `datetime.datetime`.
+- `start_datetime` / `end_datetime`: explicit multi-day window.
+- `session`: named trading session (default `"allday"`). Ignored when explicit datetimes are given.
+- `typ`: event type (`TRADE`, `BID`, `ASK`, `MID_PRICE`, ...).
+- `interval`: bar size in minutes (default 1). For sub-minute bars, pass `intervalHasSeconds=True` and `interval` in seconds.
+- `request_tz`: how naive input datetimes are interpreted (`"UTC"` default, `"local"`, `"exchange"`, `"NY"`/`"LN"`/`"TK"`/`"HK"`, an IANA zone, or another ticker).
+- `output_tz`: relabel the `time` column to this zone (same instants).
 
 Verified xbbg 1.1 return shape (5-minute AAPL bars, single day):
 
@@ -93,7 +93,7 @@ convention (naive but exchange-local). Convert downstream with
 or set `output_tz="exchange"` in the call.
 
 For multi-day bar requests, prefer the `start_datetime` / `end_datetime`
-form over manual session batching — the Rust engine handles session
+form over manual session batching. The Rust engine handles session
 boundaries internally.
 
 ### Response shape (raw blpapi)
@@ -113,11 +113,11 @@ IntradayBarResponse:
         close:       float
         volume:      integer
         numEvents:   integer  (number of ticks aggregated into this bar)
-        value:       float    (sum of price*size — VWAP-friendly)
+        value:       float    (sum of price*size, VWAP-friendly)
       }
 ```
 
-Note: this is **not** the same shape as `securityData[i].fieldData[j]` for historical requests. A common error is treating intraday responses with the historical parsing pattern. The Bloomberg-authored example in `assets/examples/snippets/requestresponse/IntradayBarRequests.py` uses `Message.toPy()` to convert directly to a dict — a clean parsing approach for this shape.
+Note: this is **not** the same shape as `securityData[i].fieldData[j]` for historical requests. A common error is treating intraday responses with the historical parsing pattern. The Bloomberg-authored example in `assets/examples/snippets/requestresponse/IntradayBarRequests.py` uses `Message.toPy()` to convert directly to a dict, a clean parsing approach for this shape.
 
 ## IntradayTickRequest
 
@@ -128,7 +128,7 @@ IntradayTickRequest:
   security                  STRING       single ticker
   startDateTime             DATETIME
   endDateTime               DATETIME
-  eventTypes                ENUM []      ARRAY — multiple event types per request
+  eventTypes                ENUM []      ARRAY, multiple event types per request
                                          (TRADE, BID, ASK, etc., same enum as bars)
 
   includeConditionCodes     BOOL         exchange condition codes per tick
@@ -145,7 +145,7 @@ IntradayTickRequest:
   returnEids                BOOL
 ```
 
-`eventTypes` is an array (unlike `IntradayBarRequest`'s single `eventType`) — you can request TRADE + BID + ASK in one call and get them all interleaved. The `type` field on each tick tells you which.
+`eventTypes` is an array (unlike `IntradayBarRequest`'s single `eventType`). You can request TRADE + BID + ASK in one call and get them all interleaved. The `type` field on each tick tells you which.
 
 The `include*` booleans control how rich each tick's metadata is. For a basic price-and-size feed, all of them can stay false. For tick-level liquidity analysis (which venue, which broker), turn the relevant ones on.
 
@@ -163,7 +163,7 @@ ticks = blp.bdtick(
 
 xbbg 1.x's `bdtick` takes `start_datetime` / `end_datetime` as
 required positional-or-keyword args (no single-day shorthand like
-`bdib`'s `dt=`), and `event_types` (plural, list) — not the singular
+`bdib`'s `dt=`), and `event_types` (plural, list), not the singular
 `typ` used by `bdib`. Same `request_tz` / `output_tz` semantics.
 
 Verified xbbg 1.1 return shape:
@@ -174,7 +174,7 @@ dtypes:  ticker=str, time=timestamp[us, tz=UTC],
          type=str, value=float64, size=int64
 ```
 
-Returns can be very large — a liquid stock has hundreds of thousands
+Returns can be very large. A liquid stock has hundreds of thousands
 of ticks per session. Filter or aggregate before persisting.
 
 ### Response shape
@@ -182,7 +182,7 @@ of ticks per session. Filter or aggregate before persisting.
 ```
 IntradayTickResponse:
   tickData:
-    tickData (sequence, one entry per tick — yes, the name is repeated):
+    tickData (sequence, one entry per tick, yes, the name is repeated):
       [i] = {
         time:           datetime
         type:           string  (TRADE / BID / ASK / ...)
@@ -194,25 +194,25 @@ IntradayTickResponse:
       }
 ```
 
-The repeated `tickData.tickData` naming is intentional — the outer is a sequence wrapper, the inner is the array of tick records. The Bloomberg-authored `IntradayTickRequests.py` parses this with `Message.__getitem__` rather than `toPy()` for performance on large responses.
+The repeated `tickData.tickData` naming is intentional. The outer is a sequence wrapper, the inner is the array of tick records. The Bloomberg-authored `IntradayTickRequests.py` parses this with `Message.__getitem__` rather than `toPy()` for performance on large responses.
 
 ## Common gotchas
 
 - **Datetime objects, not strings (raw blpapi only).** Raw blpapi: pass `datetime.datetime(2026, 4, 28, 9, 30)`, not `"2026-04-28 09:30"`. Schema is strict on this. xbbg accepts strings and converts.
-- **xbbg returns UTC-tagged timestamps; raw blpapi returns naive but exchange-local.** xbbg 1.x's `bdib`/`bdtick` `time` column is `datetime64[us, UTC]` — already timezone-aware UTC. Use `output_tz="exchange"` to relabel to the security's local exchange zone in the call. Raw blpapi returns the older shape: naive datetime that *means* exchange-local. If your downstream pipeline mixes the two, normalize explicitly.
-- **140-day depth limit.** Asking for 1-minute bars from 6 months ago returns nothing or `NOT_AVAILABLE`. Plan around this — periodic snapshot scripts that persist intraday data as it ages out are the typical workaround.
+- **xbbg returns UTC-tagged timestamps; raw blpapi returns naive but exchange-local.** xbbg 1.x's `bdib`/`bdtick` `time` column is `datetime64[us, UTC]`, already timezone-aware UTC. Use `output_tz="exchange"` to relabel to the security's local exchange zone in the call. Raw blpapi returns the older shape: naive datetime that *means* exchange-local. If your downstream pipeline mixes the two, normalize explicitly.
+- **140-day depth limit.** Asking for 1-minute bars from 6 months ago returns nothing or `NOT_AVAILABLE`. Plan around this. Periodic snapshot scripts that persist intraday data as it ages out are the typical workaround.
 - **`gapFillInitialBar` matters for short ranges.** When the first bar of your window has no events, by default it's omitted. If you want a left-aligned series with the first bar present (even with NaN OHLC), set `gapFillInitialBar=True`.
 - **Adjustment defaults follow DPDF.** Same as `HistoricalDataRequest`: by default the user's Terminal `DPDF<GO>` setting governs adjustment. Pin explicitly for reproducibility (see `references/historical.md` §"Adjustment overrides").
 - **`SETTLE` event type only meaningful at session close.** Mid-session `eventType=SETTLE` returns nothing. For futures intraday workflows, use `TRADE` for daily activity and pull settle prices from a separate `bdh` call on `PX_SETTLE`.
 - **`MID_PRICE` is computed mid, not a quoted mid.** It's the average of the contemporaneous bid and ask. For wide-spread or one-sided markets, this can be noisy or misleading.
 - **Cross-venue tick requests.** `AAPL US Equity` returns trades from the US composite consolidated tape. To see venue-by-venue prints, use the primary exchange-coded ticker (`AAPL UW Equity` for NASDAQ) and `includeExchangeCodes=True`.
-- **Single-security limit forces parallelism.** A 500-security intraday pull is 500 requests. Run them concurrently (with rate-limit awareness — Bloomberg has per-second request limits) rather than serially.
+- **Single-security limit forces parallelism.** A 500-security intraday pull is 500 requests. Run them concurrently (with rate-limit awareness, Bloomberg has per-second request limits) rather than serially.
 
 ## Cross-references
 
-- `references/historical.md` — adjustment overrides (same booleans), the partial-response pattern.
-- `references/errors.md` — `NO_EVENT_TYPE` error (mandatory `eventType` / `eventTypes`), `NOT_AVAILABLE` for out-of-window queries.
-- `references/subscriptions.md` — for *real-time* tick streaming (this file is for historical intraday only).
-- `assets/schemas/schema_refdata.txt` §`Operation: IntradayBarRequest` and `Operation: IntradayTickRequest` — authoritative element list with full enum values.
-- `assets/examples/snippets/requestresponse/IntradayBarRequests.py` — canonical bar parser using `Message.toPy()`.
-- `assets/examples/snippets/requestresponse/IntradayTickRequests.py` — canonical tick parser using `Message.__getitem__`.
+- `references/historical.md`: adjustment overrides (same booleans), the partial-response pattern.
+- `references/errors.md`: `NO_EVENT_TYPE` error (mandatory `eventType` / `eventTypes`), `NOT_AVAILABLE` for out-of-window queries.
+- `references/subscriptions.md`: for *real-time* tick streaming (this file is for historical intraday only).
+- `assets/schemas/schema_refdata.txt` §`Operation: IntradayBarRequest` and `Operation: IntradayTickRequest`: authoritative element list with full enum values.
+- `assets/examples/snippets/requestresponse/IntradayBarRequests.py`: canonical bar parser using `Message.toPy()`.
+- `assets/examples/snippets/requestresponse/IntradayTickRequests.py`: canonical tick parser using `Message.__getitem__`.

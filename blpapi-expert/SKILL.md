@@ -1,6 +1,6 @@
 ---
 name: blpapi-expert
-description: 'Bloomberg API (blpapi) and xbbg expertise. Use this skill ANY time the user mentions Bloomberg, blpapi, xbbg, BDP/BDH/BDS, Bloomberg fields, FLDS, the Bloomberg Terminal as a data source, or uses Bloomberg-style tickers like "AAPL US Equity", "SPX Index", "EURUSD Curncy", "CL1 Comdty". Also trigger on yellow keys (Equity, Comdty, Curncy, Index, Govt, Corp, Mtge, Pfd), overrides (currency hedging, fundamental periods, pricing source, split/dividend adjustment), reference data, historical data, intraday bars, intraday ticks, real-time market data subscriptions, vol surfaces, OVDV, option chains sourced from Bloomberg, security lookup, and any Element-tree response parsing. Without this skill, Claude hallucinates field names, override names, request shapes, and Element parsing patterns — load it whenever Bloomberg is even plausibly the data source, not only when the user says the word "blpapi".'
+description: 'Bloomberg API (blpapi) and xbbg expertise. Use this skill ANY time the user mentions Bloomberg, blpapi, xbbg, BDP/BDH/BDS, Bloomberg fields, FLDS, the Bloomberg Terminal as a data source, or uses Bloomberg-style tickers like "AAPL US Equity", "SPX Index", "EURUSD Curncy", "CL1 Comdty". Also trigger on yellow keys (Equity, Comdty, Curncy, Index, Govt, Corp, Mtge, Pfd), overrides (currency hedging, fundamental periods, pricing source, split/dividend adjustment), reference data, historical data, intraday bars, intraday ticks, real-time market data subscriptions, vol surfaces, OVDV, option chains sourced from Bloomberg, security lookup, and any Element-tree response parsing. Without this skill, Claude hallucinates field names, override names, request shapes, and Element parsing patterns: load it whenever Bloomberg is even plausibly the data source, not only when the user says the word "blpapi".'
 ---
 
 # blpapi-expert
@@ -15,15 +15,15 @@ response shapes.
 This skill is scoped to the **Desktop API** (Bloomberg Terminal-attached
 local sessions). If the user's task is about any of the following,
 say so and ask whether they want to adapt the patterns or use a
-different reference — the canonical patterns here will not apply
+different reference: the canonical patterns here will not apply
 cleanly:
 
-- **B-PIPE / Server API / Platform** — server-side enterprise feeds
+- **B-PIPE / Server API / Platform**: server-side enterprise feeds
   with a different session model and entitlement layer
-- **EMSX** — execution and order management
-- **Bloomberg Data License (BDLP)** — bulk file delivery, separate
+- **EMSX**: execution and order management
+- **Bloomberg Data License (BDLP)**: bulk file delivery, separate
   from blpapi entirely
-- **DAPI / Excel COM automation** — `=BDP(...)` Excel formulas
+- **DAPI / Excel COM automation**: `=BDP(...)` Excel formulas
   driven by the Bloomberg Add-in, no Python
 
 `blpapi` can technically connect to non-Desktop sessions with different
@@ -42,7 +42,7 @@ Preflight before writing or running blpapi code:
    pip install --index-url=https://blpapi.bloomberg.com/repository/releases/python/simple/ blpapi
    pip install xbbg
    ```
-   `blpapi` is **not** on PyPI — the `--index-url` flag is required.
+   `blpapi` is **not** on PyPI: the `--index-url` flag is required.
    Skipping it is the most common cause of `ImportError: blpapi`.
    xbbg 1.x requires Python 3.10+ and links a compiled Rust extension
    against the Bloomberg C++ SDK (provided by the `blpapi` package).
@@ -51,10 +51,10 @@ Preflight before writing or running blpapi code:
 4. **Print the xbbg version as the first step.** xbbg 1.x materially
    diverges from 0.x (return shapes, default backend, available
    endpoints, kwarg aliases). Within the 1.x line, behavior also
-   shifted between 1.0 → 1.1 → 1.2 — most notably the Excel-shorthand
+   shifted between 1.0, 1.1, and 1.2: most notably the Excel-shorthand
    alias table (`Per`, `Currency`, `Days`, `Fill`, etc.) was added
-   in 1.2.0 and **does not exist on 1.1.x**, where those kwargs raise
-   `BlpValidationError: element '<X>' not found`. Always:
+   in 1.2.0 and **does not exist on 1.1.x**, where those kwargs are
+   rejected as an unrecognized element. Always:
    ```python
    import xbbg
    print(xbbg.__version__)
@@ -66,16 +66,17 @@ Preflight before writing or running blpapi code:
    aliases for cross-version safety.
 5. **First-checks when something fails:**
    - `ImportError: No module named blpapi` → blpapi not installed
-     (see step 2 — the index URL is the usual fix)
+     (see step 2, the index URL is the usual fix)
    - `xbbg._core` import fails ("DLL load failed" / "cannot open
      shared object" / "Library not loaded") → xbbg can't find the
      Bloomberg C++ SDK shared library. Reinstall `blpapi` or set
      `BLPAPI_ROOT`; xbbg's error message lists the four fallbacks.
-   - `BlpValidationError: element '<X>' not found` → kwarg name
-     unrecognized by your xbbg version. Switch to canonical
-     Bloomberg element names (run `xbbg.bschema(Service.REFDATA,
-     Operation.HISTORICAL_DATA)` to enumerate valid elements for
-     that operation).
+   - A validation error naming an element that is "not found" (an
+     unrecognized kwarg/element name) → the kwarg isn't recognized by
+     your xbbg version, often an Excel alias on a pre-1.2.0 build.
+     Switch to canonical Bloomberg element names (run
+     `xbbg.bschema(Service.REFDATA, Operation.HISTORICAL_DATA)` to
+     enumerate valid elements for that operation).
    - Session fails to start → Terminal not running, not logged in, or
      port 8194 blocked by firewall.
    - `Failed to open //blp/<service>` → entitlement issue; confirm
@@ -88,28 +89,35 @@ Preflight before writing or running blpapi code:
 
 Two-tier reference design:
 
-- **Distilled topic references** in `references/` — short, hand-curated.
+- **Distilled topic references** in `references/`: short, hand-curated.
   Load the one matching the user's question. The pointer table below
   tells you which.
 - **Deep fallback** when a distilled reference falls short:
-  - `assets/schemas/` — machine-generated schema dumps. Authoritative
-    list of every request, element, override, and type each Bloomberg
-    service exposes. Consult these to verify a field/override/element
-    actually exists. If the folder only contains a README, the dumps
-    haven't been generated yet — say so and proceed with your best
-    understanding rather than fabricating field names.
-  - `references/developer_guide.md` — full Bloomberg Core Developer
-    Guide (text-converted PDF, ~290 pages). Don't read end-to-end;
-    grep for the topic.
-- **Canonical examples** in `assets/examples/` — Bloomberg-authored
+  - `assets/schemas/` -- machine-generated schema dumps. Authoritative
+    for every request type, element, datatype, and enum each service
+    exposes, plus the real-time `mktdata` field list. They do NOT
+    enumerate the reference-data field dictionary (BDP/BDH/BDS
+    mnemonics like `PX_LAST`) or valid override names; to verify those,
+    query the runtime `//blp/apiflds` service (`xbbg.blp.bflds` /
+    `fieldInfo` / `fieldSearch`), not a grep of these files. If the
+    folder only contains a README, the dumps haven't been generated
+    yet; say so and proceed with your best understanding rather than
+    fabricating field names.
+  - `references/developer_guide.md` -- full Bloomberg Core Developer
+    Guide (text-converted PDF, the 2016 edition). Don't read
+    end-to-end; grep for the topic. Where it conflicts with the schema
+    dumps, the schema dumps win.
+- **Canonical examples** in `assets/examples/`: Bloomberg-authored
   Python examples, untouched. `assets/examples/README.md` indexes them
   by purpose.
 
-When uncertain whether a Bloomberg field, override, or element exists
-or is spelled correctly: consult schemas before guessing. Hallucinated
-field names are exactly the failure mode this skill exists to prevent.
+When uncertain whether a request element exists or is spelled
+correctly, consult the schemas; when uncertain whether a data field or
+override name exists, query the runtime `//blp/apiflds` service (the
+static dumps don't list reference-data field names). Hallucinated field
+names are exactly the failure mode this skill exists to prevent.
 
-## Wrapper choice — xbbg vs raw blpapi
+## Wrapper choice: xbbg vs raw blpapi
 
 Bloomberg's Python SDK is `blpapi`. `xbbg` 1.x is a Rust-backed,
 async-first client that covers BDP/BDH/BDS-style work *and* most of
@@ -117,7 +125,7 @@ what previously required raw blpapi (subscriptions, instrument
 lookup, schema introspection, equity screening, portfolio data,
 field search, technical analysis, BQL). Pick by use case:
 
-- **Default to `xbbg`** for almost everything — point-in-time fields,
+- **Default to `xbbg`** for almost everything: point-in-time fields,
   historical time series, bulk fields, intraday bars, intraday ticks,
   real-time subscriptions, security lookup, schema queries, BEQS
   screens, portfolio data. xbbg 1.x exposes both sync (`blp.bdp`,
@@ -145,7 +153,7 @@ lookup / schemas" no longer applies in 1.x. `blp.subscribe` /
 `blp.asubscribe`, `blp.blkp`, `blp.bschema`, `blp.bops` are all on
 the xbbg surface.
 
-## Decision tree — what request type?
+## Decision tree: what request type?
 
 Map the user's question to a request type, then to a reference file:
 
@@ -161,15 +169,15 @@ Map the user's question to a request type, then to a reference file:
 | Security lookup / autocomplete | request on `//blp/instruments` | `xbbg.blp.blkp` | `assets/examples/SecurityLookupExample.py` |
 | Equity screening (BEQS) | `BeqsRequest` | `xbbg.blp.beqs` | `assets/schemas/schema_refdata.txt` |
 | Portfolio data | `PortfolioDataRequest` | `xbbg.blp.bport` | `assets/schemas/schema_refdata.txt` |
-| Saved Bloomberg searches (BSRCH) | `ExcelGetGridRequest` on `//blp/exrsvc` | `xbbg.blp.bsrch` | (no dedicated ref — short surface) |
+| Saved Bloomberg searches (BSRCH) | `ExcelGetGridRequest` on `//blp/exrsvc` | `xbbg.blp.bsrch` | (no dedicated ref, short surface) |
 | Runtime schema introspection | per-service | `xbbg.blp.bschema` / `bops` | (use directly) |
 
 Cross-cutting references (tickers, overrides, errors, derivatives) are
-listed in the pointer table further down — load them when relevant.
+listed in the pointer table further down, load them when relevant.
 
 ## Canonical patterns
 
-### xbbg — covers most analytical work
+### xbbg: covers most analytical work
 
 xbbg 1.x returns a **`narwhals.stable.v1.DataFrame` over a pyarrow
 Table** by default. For most analyst pipelines, request the pandas
@@ -179,7 +187,7 @@ matplotlib, etc.) just works:
 ```python
 from xbbg import blp
 
-# Snapshot — current values for fields. backend='pandas' returns
+# Snapshot: current values for fields. backend='pandas' returns
 # a real pandas.DataFrame; the default is narwhals.
 df = blp.bdp(
     tickers=["AAPL US Equity", "MSFT US Equity"],
@@ -187,7 +195,7 @@ df = blp.bdp(
     backend="pandas",
 )
 
-# Historical time series — canonical Bloomberg element names
+# Historical time series: canonical Bloomberg element names
 # (Excel aliases like Per='W' are 1.2+ only; not on 1.1.x).
 df = blp.bdh(
     tickers="SPX Index",
@@ -198,22 +206,22 @@ df = blp.bdh(
     backend="pandas",
 )
 
-# Bulk field — returns one row per array element. Bulk subfield
+# Bulk field: returns one row per array element. Bulk subfield
 # column names are preserved verbatim from Bloomberg (often with
 # spaces, e.g. "Member Ticker and Exchange Code").
 members = blp.bds("SPX Index", "INDX_MEMBERS", backend="pandas")
 ```
 
-### Default response shape — long format, mixed typing
+### Default response shape: long format, mixed typing
 
 Default `format=Format.LONG` for every endpoint. Shape:
 
 | Endpoint | Default columns | Notes |
 |---|---|---|
-| `bdp` | `[ticker, field, value]` | `value` is **string-typed** under `LONG` — coerce with `float()` or use `Format.LONG_TYPED` |
+| `bdp` | `[ticker, field, value]` | `value` is **string-typed** under `LONG`, coerce with `float()` or use `Format.LONG_TYPED` |
 | `bdh` | `[ticker, date, field, value]` | `date` is `date32[day]` (Arrow); `value` is **already double** (typed) |
 | `bds` | `[ticker, field, <Bloomberg-verbatim-subfield>]` | Bulk subfield columns preserve Bloomberg labels (spaces, case) |
-| `bdib` | `[ticker, time, open, high, low, close, volume, numEvents]` | `time` is `datetime64[us, UTC]` — UTC-tagged, not naive |
+| `bdib` | `[ticker, time, open, high, low, close, volume, numEvents]` | `time` is `datetime64[us, UTC]`, UTC-tagged, not naive |
 | `bdtick` | `[ticker, time, type, value, size]` | `time` is `timestamp[us, tz=UTC]` |
 
 Two ergonomic toggles for analyst workflows:
@@ -221,12 +229,12 @@ Two ergonomic toggles for analyst workflows:
 ```python
 from xbbg.services import Format
 
-# Typed columns — value splits into value_f64/i64/str/bool/date/ts
+# Typed columns: value splits into value_f64/i64/str/bool/date/ts
 df = blp.bdp("AAPL US Equity", ["PX_LAST", "VOLUME"],
              format=Format.LONG_TYPED, backend="pandas")
 
 # Wider shape (ticker + date as index, fields as columns) for
-# single-ticker time series — closest to 0.x behavior.
+# single-ticker time series, closest to 0.x behavior.
 df = blp.bdh("SPX Index", "PX_LAST",
              start_date="2024-01-01",
              format=Format.SEMI_LONG, backend="pandas")
@@ -235,7 +243,7 @@ df = blp.bdh("SPX Index", "PX_LAST",
 ### Defensive probe (always run on a new endpoint or after upgrade)
 
 Before building parsing logic on top of any xbbg call, print the
-result's actual shape — return types differ across xbbg versions,
+result's actual shape, return types differ across xbbg versions,
 formats, and backends:
 
 ```python
@@ -251,7 +259,7 @@ xbbg accepts Bloomberg field overrides as keyword arguments
 (UPPERCASE names like `EQY_FUND_CRNCY`, `FUND_PER`, `VWAP_START_TIME`).
 The catalog lives in `references/overrides.md`.
 
-### Raw blpapi — synchronous / blocking
+### Raw blpapi: synchronous / blocking
 
 ```python
 import blpapi
@@ -262,7 +270,7 @@ opts.setServerPort(8194)         # Desktop API default
 
 session = blpapi.Session(opts)
 if not session.start():
-    raise RuntimeError("Failed to start session — is the Bloomberg Terminal running?")
+    raise RuntimeError("Failed to start session, is the Bloomberg Terminal running?")
 try:
     if not session.openService("//blp/refdata"):
         raise RuntimeError("Failed to open //blp/refdata")
@@ -283,7 +291,7 @@ finally:
     session.stop()
 ```
 
-### Raw blpapi — async / event-handler (subscriptions)
+### Raw blpapi: async / event-handler (subscriptions)
 
 ```python
 import blpapi
@@ -295,9 +303,17 @@ class Handler:
         return True
 
 session = blpapi.Session(blpapi.SessionOptions(), Handler())
-session.startAsync()
-session.openServiceAsync("//blp/mktdata")
-# Build SubscriptionList and call session.subscribe(...) — see references/subscriptions.md
+# Start and open the service synchronously, THEN subscribe. Data still
+# arrives asynchronously via the handler; only setup is blocking. This
+# avoids the race where you subscribe before //blp/mktdata is open.
+if not session.start():
+    raise RuntimeError("Failed to start session")
+if not session.openService("//blp/mktdata"):
+    raise RuntimeError("Failed to open //blp/mktdata")
+# Build a SubscriptionList and call session.subscribe(...). See
+# references/subscriptions.md. (If you start fully async with
+# startAsync(), subscribe only after the handler sees SessionStarted
+# and the service's ServiceOpened event, not immediately.)
 ```
 
 Don't mix the two flavors: calling `session.nextEvent()` after
@@ -342,7 +358,7 @@ for i in range(sec_array.numValues()):
 data in `securityData`, but the shape *inside* `fieldData` is
 fundamentally different. Claude routinely conflates them.
 
-**`ReferenceDataRequest`** — `fieldData` is a flat record of
+**`ReferenceDataRequest`**: `fieldData` is a flat record of
 {field-name: value}, one record per security:
 
 ```
@@ -355,7 +371,7 @@ securityData (sequence, one entry per security)
 
 Access pattern: `securityData[i].fieldData.PX_LAST`.
 
-**`HistoricalDataRequest`** — `fieldData` is itself a sequence, one
+**`HistoricalDataRequest`**: `fieldData` is itself a sequence, one
 entry per date, each entry carrying that date's values:
 
 ```
@@ -376,10 +392,10 @@ If you're iterating `fieldData` for a reference request, or treating
 it as flat for a historical request, you've crossed the wires.
 
 `IntradayBarRequest` / `IntradayTickRequest` use yet another wrapper
-(`barData.barTickData[i]`, `tickData.tickData[i]`) — see
+(`barData.barTickData[i]`, `tickData.tickData[i]`), see
 `references/intraday.md`.
 
-## Pointer table — when to load each reference
+## Pointer table: when to load each reference
 
 Don't load reference files preemptively. Load them when the user's
 question hits one of these triggers:
@@ -394,7 +410,8 @@ question hits one of these triggers:
 | Ticker formatting ambiguous, yellow key uncertain | `references/tickers_yellow_keys.md` |
 | Response handling, partial responses, errors, retries | `references/errors.md` |
 | Vol surface, option chains, Greeks, futures chain | `references/derivatives.md` |
-| Field/override existence uncertain | `assets/schemas/schema_<service>.txt` |
+| Request element / enum / datatype uncertain | `assets/schemas/schema_<service>.txt` |
+| Reference-data field or override *name* existence uncertain | runtime `//blp/apiflds` (`bflds` / `fieldInfo` / `fieldSearch`); the static dumps don't list field names |
 | None of the above resolves it | `references/developer_guide.md` (grep, don't read end-to-end) |
 
 ## Top gotchas
@@ -411,18 +428,19 @@ question hits one of these triggers:
   Pass `backend="pandas"` for pipelines that expect pandas, or use
   `set_backend("pandas")` once at startup.
 
-- **xbbg `bdp` returns string values under default `Format.LONG`** —
+- **xbbg `bdp` returns string values under default `Format.LONG`**:
   `df.value` is dtype `string`, even for numeric fields like
   `PX_LAST`. Either coerce with `float()`/`pd.to_numeric` per cell, or
   use `format=Format.LONG_TYPED` to get typed `value_f64` /
   `value_i64` / `value_str` / `value_bool` / `value_date` / `value_ts`
   columns. `bdh`'s `value` column is **already typed** as `double`
-  under default — different default behavior between the two.
+  under default, different default behavior between the two.
 
 - **xbbg 1.1.x rejects Excel-shorthand kwargs.** `Per="W"`,
-  `Currency="EUR"`, `Days="W"`, `Fill="P"` raise
-  `BlpValidationError: element '<X>' not found`. The alias table was
-  added in 1.2.0. Use canonical Bloomberg element names
+  `Currency="EUR"`, `Days="W"`, `Fill="P"` are rejected on 1.1.x as
+  unrecognized elements (the kwarg name is not on the request schema).
+  The alias table was added in 1.2.0. Use canonical Bloomberg element
+  names
   (`periodicitySelection="WEEKLY"`, `currency="EUR"`,
   `nonTradingDayFillOption="NON_TRADING_WEEKDAYS"`,
   `nonTradingDayFillMethod="PREVIOUS_VALUE"`). When unsure of the
@@ -431,7 +449,7 @@ question hits one of these triggers:
 
 - **Bulk-field subfield columns are Bloomberg-verbatim.** `bds("SPX
   Index", "INDX_MEMBERS")` returns columns `[ticker, field, "Member
-  Ticker and Exchange Code"]` — that third column name has spaces
+  Ticker and Exchange Code"]`, that third column name has spaces
   and matches the Terminal label. Don't `.iloc[:, 0]` blindly;
   inspect `df.columns` first.
 
@@ -441,7 +459,7 @@ question hits one of these triggers:
   `datetime.datetime` objects (or ISO strings via xbbg).
 
 - **Intraday timestamps are UTC-tagged, not naive.** xbbg 1.x's
-  `bdib` and `bdtick` return `datetime64[us, UTC]` — different from
+  `bdib` and `bdtick` return `datetime64[us, UTC]`, different from
   the naive-but-exchange-local convention raw blpapi uses. Convert
   via `.dt.tz_convert(...)` if your pipeline needs exchange-local
   time. Use `request_tz="exchange"` / `output_tz="..."` to control
@@ -454,19 +472,23 @@ question hits one of these triggers:
 
 - **Per-field errors ≠ request failures.** A `fieldExceptions` entry
   inside an otherwise-valid `securityData` means *that one field* failed
-  for *that one security* — usually "Field Not Applicable for Security".
+  for *that one security*, usually "Field Not Applicable for Security".
   The rest of the response is valid. See `references/errors.md`.
 
 - **Bloomberg Terminal must be running and logged in** for the Desktop
   API. The session won't start otherwise. Default connection is
   `localhost:8194`; only change those if the user has an unusual setup.
 
-- **Schemas are the source of truth for field/override existence.**
-  Bloomberg field names look guessable but routinely surprise you —
+- **Verify field and override names at runtime, not by guessing.**
+  Bloomberg field names look guessable but routinely surprise you:
   e.g., `PX_LAST` (refdata service) vs `LAST_PRICE` (mktdata service)
-  both exist and refer to different things. When uncertain, read the
-  relevant `assets/schemas/schema_<service>.txt`, or call
-  `xbbg.bschema(...)` for the same data at runtime.
+  refer to different things. The static schema dumps enumerate request
+  elements, datatypes, enums, and the real-time `mktdata` field list,
+  but NOT the reference-data field dictionary or override names. To
+  confirm a BDP/BDH/BDS field or an override name exists, query the
+  runtime `//blp/apiflds` service (`xbbg.blp.bflds` / `fieldInfo` /
+  `fieldSearch`) or `xbbg.bschema(...)`. The `mktdata` dump is the one
+  static file you can grep for a (real-time) field name.
 
 - **`openService` before `getService` (raw blpapi only).**
   `getService` raises if the service isn't open. The order is always

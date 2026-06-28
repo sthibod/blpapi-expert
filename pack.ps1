@@ -1,11 +1,11 @@
-# pack.ps1 — repackage the blpapi-expert skill into a fresh .skill bundle.
+# pack.ps1: repackage the blpapi-expert skill into a fresh .skill bundle.
 #
 # Run from the repository root:
 #     .\pack.ps1
 #
 # What it does:
 #   1. Copies blpapi-expert/ to a temp staging folder.
-#   2. Excludes any *.zip files anywhere in the tree (defensive — test
+#   2. Excludes any *.zip files anywhere in the tree (defensive: test
 #      fixtures and build leftovers should never end up in the bundle).
 #   3. Forces OneDrive to materialize every text/script file before zipping
 #      so cloud placeholders don't sneak into the bundle.
@@ -30,7 +30,7 @@ if (-not (Test-Path $src)) {
 
 # Force OneDrive materialization on the source tree so we don't zip
 # cloud placeholders. attrib -P +U is the OneDrive "always keep on this
-# device" flag — equivalent to right-click → Always keep on this device.
+# device" flag, equivalent to right-click "Always keep on this device".
 attrib -P +U "$src\*" /S 2>&1 | Out-Null
 
 # Clean any prior staging and rebuild
@@ -42,10 +42,10 @@ $null = New-Item -ItemType Directory -Path $stage
 # build zips).
 robocopy $src "$stage\blpapi-expert" /E /XF "*.zip" | Out-Null
 
-# Sanity check — the staged copy should have files in it.
+# Sanity check: the staged copy should have files in it.
 $stagedCount = (Get-ChildItem -Recurse -File "$stage\blpapi-expert").Count
 if ($stagedCount -lt 10) {
-    throw "Staging produced only $stagedCount files — something is wrong."
+    throw "Staging produced only $stagedCount files, something is wrong."
 }
 
 # Compress-Archive uses .zip extension only; rename after the fact.
@@ -61,7 +61,7 @@ Rename-Item $tempZip $dest
 # Verify and report
 $item = Get-Item $dest
 $sizeKb = [Math]::Round($item.Length / 1024, 1)
-Write-Host "OK: $($item.Name) — ${sizeKb} KB ($stagedCount files)"
+Write-Host "OK: $($item.Name), ${sizeKb} KB ($stagedCount files)"
 
 # Wipe staging
 Remove-Item -Recurse -Force $stage

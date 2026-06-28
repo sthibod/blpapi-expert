@@ -27,9 +27,9 @@ In xbbg 1.x, these top-level elements are passed as kwargs using their
 Excel-shorthand aliases (`Currency`, `Per`, `Days`, `Fill`, `Points`,
 `CshAdjNormal`, `CshAdjAbnormal`, `CapChg`, `UseDPDF`, `Calendar`,
 `PerAdj`, `Quote`, `QuoteType`) were added in xbbg **1.2.0**. They
-**do not exist on 1.1.x** — passing them raises
-`BlpValidationError: element '<X>' not found`. Default to canonical
-names; reach for aliases only after confirming
+**do not exist on 1.1.x**: passing them is rejected as an unrecognized
+element (the alias name is not on the request schema). Default to
+canonical names; reach for aliases only after confirming
 `xbbg.__version__ >= "1.2.0"`.
 
 Need to verify the canonical name on the user's installed version?
@@ -42,7 +42,7 @@ xbbg.bschema(Service.REFDATA, Operation.HISTORICAL_DATA)
 
 ### 2. Field overrides (the `overrides` array)
 
-A sequence of `{fieldId, value}` pairs that change *how a particular response field is computed*. `fieldId` is itself a Bloomberg field name — it's not the field you're requesting, it's a knob that tweaks calculation of the field you're requesting.
+A sequence of `{fieldId, value}` pairs that change *how a particular response field is computed*. `fieldId` is itself a Bloomberg field name, it's not the field you're requesting, it's a knob that tweaks calculation of the field you're requesting.
 
 Schema (verbatim from `schema_refdata.txt` ReferenceDataRequest and HistoricalDataRequest):
 
@@ -67,7 +67,7 @@ ov.setElement("fieldId", "VWAP_END_TIME")
 ov.setElement("value",   "11:30")
 ```
 
-`value` is always a string, even for numeric overrides — Bloomberg parses it on the server side.
+`value` is always a string, even for numeric overrides: Bloomberg parses it on the server side.
 
 In xbbg, field overrides are passed as kwargs whose name matches the fieldId:
 
@@ -78,7 +78,7 @@ df = blp.bdp("IBM US Equity", "EQY_WEIGHTED_AVG_PX",
 
 ### 3. Table overrides (the `tableOverrides` array)
 
-For fields whose override "value" is a multi-row table — used heavily in mortgage analytics, structured products, scenario analysis. Schema (from `schema_refdata.txt`):
+For fields whose override "value" is a multi-row table, used heavily in mortgage analytics, structured products, scenario analysis. Schema (from `schema_refdata.txt`):
 
 ```
 ELEMENT tableOverrides {
@@ -93,7 +93,7 @@ ELEMENT tableOverrides {
 }
 ```
 
-See `assets/examples/RefDataTableOverrideExample.py` and `snippets/requestresponse/ReferenceDataRequests.py:createTableOverrideRequest` for a working example using `DEFAULT_VECTOR` for mortgage cashflow projections. Skip this section unless the user is doing mortgage / structured-product analytics — table overrides are uncommon outside that domain.
+See `assets/examples/RefDataTableOverrideExample.py` and `snippets/requestresponse/ReferenceDataRequests.py:createTableOverrideRequest` for a working example using `DEFAULT_VECTOR` for mortgage cashflow projections. Skip this section unless the user is doing mortgage / structured-product analytics. Table overrides are uncommon outside that domain.
 
 ## Which mechanism for which job
 
@@ -101,17 +101,17 @@ See `assets/examples/RefDataTableOverrideExample.py` and `snippets/requestrespon
 |---|---|---|
 | Convert historical prices to a different currency | Top-level `currency` element | `currency="EUR"` on `HistoricalDataRequest` |
 | Report fundamental fields in the issuer's reporting currency | Field override | `EQY_FUND_CRNCY="USD"` |
-| Pick fundamental period (annual / quarterly / semi-annual / YTD) | Field override | `FUND_PER="Q"`, `FUND_PER="A"`, etc. — see "Fundamental period overrides" below |
+| Pick fundamental period (annual / quarterly / semi-annual / YTD) | Field override | `FUND_PER="Q"`, `FUND_PER="A"`, etc., see "Fundamental period overrides" below |
 | Adjust historical price series for splits | Top-level `adjustmentSplit` boolean | `adjustmentSplit=True` |
 | Adjust historical price series for cash dividends | Top-level `adjustmentNormal` boolean | `adjustmentNormal=True` |
 | Adjust for special dividends / spin-offs | Top-level `adjustmentAbnormal` boolean | `adjustmentAbnormal=True` |
 | Have Bloomberg honor your DPDF&lt;GO&gt; setting (and ignore the booleans above) | Top-level `adjustmentFollowDPDF` boolean | `adjustmentFollowDPDF=True` |
 | Pick the time window for a VWAP-style field | Field override | `VWAP_START_TIME`, `VWAP_END_TIME` |
-| Pick a specific pricing source / venue | Field override | `PRICING_SOURCE="US"` (or vendor-specific code) — verify against `apiflds` |
+| Pick a specific pricing source / venue | Field override | `PRICING_SOURCE="US"` (or vendor-specific code), verify against `apiflds` |
 | Use a calendar (trading days for a specific country) on historical data | Top-level `calendarCodeOverride` | `calendarCodeOverride="US"` (CDR&lt;GO&gt; codes) |
-| Backdate a screen ("AsOf" date) | Field override | `AS_OF_DATE` — see developer guide §15 |
+| Backdate a screen ("AsOf" date) | Field override | `AS_OF_DATE`, see developer guide §15 |
 
-## Currency: conversion vs hedging — the test 2 lesson
+## Currency: conversion vs hedging, the test 2 lesson
 
 The phrase "hedged to EUR" has two distinct meanings, and Bloomberg has different mechanisms for each:
 
@@ -125,19 +125,18 @@ df = blp.bdh("SPX Index", "PX_LAST",
              backend="pandas")
 ```
 
-Bloomberg converts each period's value at that period's spot rate. A EUR investor's actual P&L includes both index moves and USD/EUR moves — this is *not* hedging.
+Bloomberg converts each period's value at that period's spot rate. A EUR investor's actual P&L includes both index moves and USD/EUR moves. This is *not* hedging.
 
-**True FX hedging** (FX risk stripped). The clean path is to switch tickers — Bloomberg publishes pre-computed hedged-index series. Examples (verify with security lookup):
+**True FX hedging** (FX risk stripped). The clean path is to switch tickers: Bloomberg publishes pre-computed hedged-index series, which carry distinct codes from the plain currency-translated ticker. Always confirm the exact code via security lookup (`//blp/instruments`) rather than assuming a suffix means "hedged":
 
-- `SPXEUR Index` (S&P 500 in EUR, hedged), `SPXJPY Index`, etc.
-- `M1WD Index` series have hedged variants (`MXWO Index` family).
-- `MSCI` indices have explicit hedged tickers like `M1WDH Index`.
+- A plain currency suffix like `SPXEUR Index` is usually *FX translation*, not hedged (it carries full FX exposure). Do not assume a `<INDEX><CCY>` ticker is hedged; verify it before labeling the result hedged.
+- MSCI publishes explicit hedged tickers, e.g. `M1WDH Index` (USD-hedged MSCI World) versus `MXWO Index` / `M1WD Index` (the standard *unhedged* MSCI World). A trailing `H`, or a "Hedged" qualifier in the security description, marks the hedged series.
 
-If you can't find a published hedged index, you'd construct one yourself by combining the unhedged index with a rolling FX forward overlay — that is portfolio engineering, not a single API call. Surface this distinction to the user before writing code.
+If you can't find a published hedged index, you'd construct one yourself by combining the unhedged index with a rolling FX forward overlay: that is portfolio engineering, not a single API call. Surface this distinction to the user before writing code.
 
 If the user said "hedged" but it's clear they meant FX translation, say so explicitly and proceed with `currency=`. If they said "hedged" and meant true hedging, ask whether they want a published hedged-index ticker (look it up via `//blp/instruments`) or a manually constructed hedged series.
 
-## Fundamental period overrides — `FUND_PER`
+## Fundamental period overrides: `FUND_PER`
 
 The `FUND_PER` field override controls which reporting period Bloomberg returns for a fundamental field (EPS, revenue, EBITDA, etc.). Used most often on `IS_*`, `BS_*`, `CF_*` fields, plus their `T12M_*` trailing-twelve-month variants.
 
@@ -145,11 +144,11 @@ Standard values:
 
 | `FUND_PER` value | Period |
 |---|---|
-| `A` | Annual (most-recent fiscal year — equivalent to FY in Excel BDP) |
+| `A` | Annual (most-recent fiscal year, equivalent to FY in Excel BDP) |
 | `S` | Semi-annual (most-recent reported half-year) |
 | `Q` | Quarterly (most-recent reported quarter) |
 | `Y` | Year-to-date |
-| `LTM` | Last twelve months (trailing — equivalent to T12M) |
+| `LTM` | Last twelve months (trailing, equivalent to T12M) |
 
 For historical time series of a fundamental at a specific period type, pair `FUND_PER` with `periodicityAdjustment="FISCAL"` on `HistoricalDataRequest` so the time-series alignment uses the issuer's fiscal calendar rather than calendar boundaries (see `references/historical.md` §"Periodicity"):
 
@@ -161,16 +160,16 @@ df = blp.bdh(
     start_date="2020-01-01", end_date="2026-01-01",
     periodicitySelection="QUARTERLY",
     periodicityAdjustment="FISCAL",
-    FUND_PER="Q",                       # field override — see below
+    FUND_PER="Q",                       # field override, see below
     backend="pandas",
 )
 ```
 
-**Forecast / consensus periods are a different mechanism.** For analyst-consensus forward EPS, EBITDA, revenue, etc., use the `BEST_*` field family (`BEST_EPS`, `BEST_EPS_NEXT_YR`, `BEST_EBITDA_FY1`, etc.) — these fields have forecast horizons baked into the field name itself, so `FUND_PER` doesn't apply. See `references/reference_data.md` §"Common scalar fields".
+**Forecast / consensus periods are a different mechanism.** For analyst-consensus forward EPS, EBITDA, revenue, etc., use the `BEST_*` field family (`BEST_EPS`, `BEST_EPS_NEXT_YR`, `BEST_EBITDA_FY1`, etc.): these fields have forecast horizons baked into the field name itself, so `FUND_PER` doesn't apply. See `references/reference_data.md` §"Common scalar fields".
 
 The `FUND_PER` codes above are the ones consistently documented in Bloomberg's BDP/BDH usage. For unusual variants (forecast-period overrides on non-`BEST_*` fields, fiscal-period offsets like FY-1, calendar-period overrides), `FieldInfoRequest` against `//blp/apiflds` returns the field's full override-candidate list.
 
-## Adjustment overrides — split / dividend handling
+## Adjustment overrides: split / dividend handling
 
 Default behavior of `HistoricalDataRequest` follows the user's DPDF&lt;GO&gt; Terminal setting. The four adjustment booleans (`adjustmentSplit`, `adjustmentNormal`, `adjustmentAbnormal`, `adjustmentFollowDPDF`) interact:
 
@@ -192,7 +191,7 @@ This matters because the same field (`PX_LAST`) returns different values dependi
 
 ## Verifying an override exists
 
-Field overrides are field names — not all fields can be used as overrides, and the override-able set evolves. Two ways to check:
+Field overrides are field names: not all fields can be used as overrides, and the override-able set evolves. Two ways to check:
 
 1. **Apiflds query**: send a `FieldInfoRequest` against `//blp/apiflds` for the field name. The response `Field Info` block includes a list of override candidates. See `assets/examples/ApiFieldsExample.py` and `assets/schemas/schema_apiflds.txt`.
 
@@ -202,9 +201,9 @@ If you're guessing override names without verifying, you're operating in exactly
 
 ## Cross-references
 
-- `references/historical.md` — periodicity, calendar, fill methods (top-level elements deeper than overrides).
-- `references/reference_data.md` — fundamental fields and the `EQY_FUND_CRNCY` override.
-- `references/errors.md` — `INVALID_OVERRIDE`, `TOO_MANY_OVERR` response errors.
-- `assets/schemas/schema_refdata.txt` — authoritative element list per request type.
-- `assets/examples/MultipleRequestsOverrideExample.py` — VWAP field-override pattern.
-- `assets/examples/RefDataTableOverrideExample.py` — table-override pattern.
+- `references/historical.md`: periodicity, calendar, fill methods (top-level elements deeper than overrides).
+- `references/reference_data.md`: fundamental fields and the `EQY_FUND_CRNCY` override.
+- `references/errors.md`: `INVALID_OVERRIDE`, `TOO_MANY_OVERR` response errors.
+- `assets/schemas/schema_refdata.txt`: authoritative element list per request type.
+- `assets/examples/MultipleRequestsOverrideExample.py`: VWAP field-override pattern.
+- `assets/examples/RefDataTableOverrideExample.py`: table-override pattern.

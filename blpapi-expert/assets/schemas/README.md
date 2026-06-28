@@ -2,16 +2,19 @@
 
 This directory holds authoritative schema dumps for the four Bloomberg
 services this skill targets. Schemas are machine-generated lists of
-every request type, every element, every override, and every datatype
-each service exposes. They are the ground truth for "does this field
-exist?" questions.
+every request type, every element, the `overrides` array structure,
+and every datatype each service exposes, plus the real-time `mktdata`
+field list. They are the ground truth for request-shape and "is this a
+valid request element?" questions. They do NOT list the reference-data
+field dictionary (BDP/BDH/BDS mnemonics like `PX_LAST`) or valid
+override names; confirm those at runtime via `//blp/apiflds`.
 
 ## Files (when populated)
 
-- `schema_refdata.txt` — `//blp/refdata` (ReferenceDataRequest, HistoricalDataRequest, IntradayBarRequest, IntradayTickRequest)
-- `schema_mktdata.txt` — `//blp/mktdata` (real-time subscriptions)
-- `schema_apiflds.txt` — `//blp/apiflds` (field metadata / FLDS-style discovery)
-- `schema_instruments.txt` — `//blp/instruments` (security lookup, curve list, govt list)
+- `schema_refdata.txt`: `//blp/refdata` (ReferenceDataRequest, HistoricalDataRequest, IntradayBarRequest, IntradayTickRequest)
+- `schema_mktdata.txt`: `//blp/mktdata` (real-time subscriptions)
+- `schema_apiflds.txt`: `//blp/apiflds` (field metadata / FLDS-style discovery)
+- `schema_instruments.txt`: `//blp/instruments` (security lookup, curve list, govt list)
 
 ## Generating the dumps
 
@@ -33,10 +36,13 @@ Requirements:
 
 ## Using schemas from inside the skill
 
-When uncertain whether a Bloomberg field, override, or request element
-exists or is spelled correctly, **consult the relevant schema file
-here before guessing**. Schemas are authoritative; the developer guide
-(in `../../references/developer_guide.md`) is conceptual.
+When uncertain whether a **request element** exists or is spelled
+correctly, **consult the relevant schema file here before guessing**.
+For a **data field or override name**, query the runtime
+`//blp/apiflds` service instead; these static dumps don't enumerate the
+field dictionary (except the real-time `mktdata` fields). Schemas are
+authoritative for request shape; the developer guide (in
+`../../references/developer_guide.md`) is conceptual.
 
 If schemas are missing (only this README and `dump_schemas.py` are
 present), they have not been generated yet. Fall back to:
@@ -44,6 +50,6 @@ present), they have not been generated yet. Fall back to:
 1. The relevant distilled reference in `../../references/`
 2. The Bloomberg Core Developer Guide at `../../references/developer_guide.md`
 
-Be explicit with the user when schemas are missing — say "schemas not
+Be explicit with the user when schemas are missing, say "schemas not
 yet generated, my answer is based on the developer guide" rather than
 silently guessing field names.

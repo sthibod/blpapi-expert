@@ -7,9 +7,11 @@ the local Bloomberg session, opens the four core services, and writes
 each service's schema to a text file.
 
 The output files are authoritative, machine-generated descriptions of
-every request type, every field, every override, and every type. They
-are the most reliable reference Claude can have for "does this field
-exist on this request?" questions.
+every request type, element, datatype, and enum each service exposes,
+plus the real-time mktdata field list. They are the most reliable
+reference for request shape. (They do not enumerate the reference-data
+field dictionary of BDP/BDH/BDS mnemonics; confirm those at runtime via
+//blp/apiflds.)
 
 Output files:
     schema_refdata.txt

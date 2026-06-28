@@ -54,7 +54,7 @@ Note: Can be run with no arguments
 ## RefDataTableOverrideExample
 
 Demonstrates how to send a `ReferenceDataRequest` that uses table-style
-overrides — required for some bulk fields whose override values are
+overrides, required for some bulk fields whose override values are
 themselves multi-column rows (e.g. portfolio analytics).
 
 #### Sample Arguments
@@ -141,16 +141,16 @@ Note: Can be run without arguments
 Shared code factored out of the top-level examples. Useful as
 standalone references for individual request shapes.
 
-- `snippets/apiflds/` — field discovery requests against `//blp/apiflds`:
+- `snippets/apiflds/`: field discovery requests against `//blp/apiflds`:
   `ApiFieldsRequestUtils`, `CategorizedFieldSearchRequests`,
   `FieldInfoRequests`, `FieldListRequests`, `FieldSearchRequests`.
-- `snippets/instruments/` — security/curve/govt lookup against
+- `snippets/instruments/`: security/curve/govt lookup against
   `//blp/instruments`: `CurveListRequests`, `GovtListRequests`,
   `InstrumentListRequests`.
-- `snippets/requestresponse/` — the four core request types against
+- `snippets/requestresponse/`: the four core request types against
   `//blp/refdata`: `HistoricalDataRequest`, `IntradayBarRequests`,
   `IntradayTickRequests`, `ReferenceDataRequests`.
 
-The `snippets/requestresponse/` files are the most directly reusable —
+The `snippets/requestresponse/` files are the most directly reusable,
 each is a self-contained request build + response parse pattern for
 its request type.

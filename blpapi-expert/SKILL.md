@@ -2,7 +2,7 @@
 name: blpapi-expert
 description: 'Bloomberg API (blpapi) and xbbg expertise. Use this skill ANY time the user mentions Bloomberg, blpapi, xbbg, BDP/BDH/BDS, Bloomberg fields, FLDS, the Bloomberg Terminal as a data source, or uses Bloomberg-style tickers like "AAPL US Equity", "SPX Index", "EURUSD Curncy", "CL1 Comdty". Also trigger on yellow keys (Equity, Comdty, Curncy, Index, Govt, Corp, Mtge, Pfd), overrides (currency hedging, fundamental periods, pricing source, split/dividend adjustment), reference data, historical data, intraday bars, intraday ticks, real-time market data subscriptions, vol surfaces, OVDV, option chains sourced from Bloomberg, security lookup, and any Element-tree response parsing. Without this skill, Claude hallucinates field names, override names, request shapes, and Element parsing patterns: load it whenever Bloomberg is even plausibly the data source, not only when the user says the word "blpapi".'
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
   last-reviewed: "2026-08-16"
 ---
 
@@ -29,9 +29,8 @@ cleanly:
 - **DAPI / Excel COM automation**: `=BDP(...)` Excel formulas
   driven by the Bloomberg Add-in, no Python
 
-`blpapi` can technically connect to non-Desktop sessions with different
-`SessionOptions`, but the patterns and references here assume Desktop.
-Don't extrapolate without verifying.
+`blpapi` can connect to non-Desktop sessions with other `SessionOptions`,
+but everything here assumes Desktop; verify before extrapolating.
 
 ## Environment / setup
 
@@ -75,8 +74,8 @@ The same checks, done manually:
    import xbbg
    print(xbbg.__version__)
    ```
-   The references were verified on xbbg 1.1/1.2 and written to hold
-   across 1.x: they prefer **canonical Bloomberg element names**
+   The references were verified live on xbbg 1.1.0 and 1.4.6 and are
+   written to hold across 1.x: they prefer **canonical element names**
    (`periodicitySelection="WEEKLY"`, `currency="EUR"`,
    `nonTradingDayFillOption="NON_TRADING_WEEKDAYS"`) over Excel
    aliases because canonical names work on every 1.x release.
@@ -220,10 +219,10 @@ Default `format=Format.LONG` for every endpoint. Shape:
 
 | Endpoint | Default columns | Notes |
 |---|---|---|
-| `bdp` | `[ticker, field, value]` | `value` dtype is **mix-dependent** under `LONG` (verified xbbg 1.1.0): all-numeric field set → `float64`; any string field in the request → whole column becomes `object` with numbers as strings. Use `Format.LONG_TYPED` for stable typing |
+| `bdp` | `[ticker, field, value]` | `value` dtype is **mix-dependent** under `LONG` (verified xbbg 1.1.0 and 1.4.6): all-numeric field set → `float64`; any string field in the request → whole column becomes a string dtype (`object` on pandas 2, `str` on pandas 3) with numbers as strings. Use `Format.LONG_TYPED` for stable typing |
 | `bdh` | `[ticker, date, field, value]` | `date` is `date32[day]` (Arrow); `value` is **already double** (typed) |
 | `bds` | `[ticker, field, <Bloomberg-verbatim-subfield>]` | Bulk subfield columns preserve Bloomberg labels (spaces, case) |
-| `bdib` | `[ticker, time, open, high, low, close, volume, numEvents]` | `time` is `datetime64[us, UTC]`, UTC-tagged, not naive |
+| `bdib` | `[ticker, time, open, high, low, close, volume, numEvents]` (1.4.6 appends `value`) | `time` is `datetime64[us, UTC]`, UTC-tagged, not naive |
 | `bdtick` | `[ticker, time, type, value, size]` | `time` is `timestamp[us, tz=UTC]` |
 
 Format and layout toggles for analyst workflows:
@@ -240,10 +239,11 @@ df = blp.bdp("AAPL US Equity", ["PX_LAST", "NAME"],
 df = blp.bdp("AAPL US Equity", "PX_LAST",
              format=Format.LONG_WITH_METADATA, backend="pandas")
 
-# Wide layout (date index, fields as columns). Format.SEMI_LONG is
-# documented to do this, but on xbbg 1.1.x it returns the same long
-# shape as LONG (verified: no pivot). An explicit pivot works on every
-# version; preflight.py reports what SEMI_LONG does on yours.
+# Wide layout (fields as columns). Format.SEMI_LONG does this on
+# current xbbg (verified 1.4.6: [ticker, date, PX_LAST, PX_VOLUME],
+# RangeIndex) but was a no-op on 1.1.x (same long shape as LONG).
+# An explicit pivot works on every version; preflight.py reports
+# what SEMI_LONG does on yours.
 long = blp.bdh("SPX Index", ["PX_LAST", "PX_VOLUME"],
                start_date="2024-01-01", backend="pandas")
 wide = long.pivot(index="date", columns="field", values="value")
@@ -440,10 +440,11 @@ question hits one of these triggers:
   `set_backend("pandas")` once at startup.
 
 - **xbbg `bdp` value dtype is mix-dependent under default `Format.LONG`.**
-  Verified on xbbg 1.1.0: an all-numeric field set (`PX_LAST`, or
-  `PX_LAST` + `VOLUME`) comes back already typed `float64`; add *any*
-  string field (e.g. `NAME`) and the shared `value` column collapses to
-  `object`, with the numbers rendered as strings (`'304.7'`). So the
+  Verified on xbbg 1.1.0 and 1.4.6: an all-numeric field set
+  (`PX_LAST`, or `PX_LAST` + `VOLUME`) comes back already typed
+  `float64`; add *any* string field (e.g. `NAME`) and the shared
+  `value` column collapses to a string dtype (`object` on pandas 2,
+  `str` on pandas 3), numbers rendered as strings (`'304.7'`). So the
   same numeric field can be float in one call and string in another.
   Robust fixes: split the request by type, or pass
   `format=Format.LONG_TYPED` for typed `value_f64` / `value_i64` /
@@ -470,11 +471,9 @@ question hits one of these triggers:
   `datetime.datetime` objects (or ISO strings via xbbg).
 
 - **Intraday timestamps are UTC-tagged, not naive.** xbbg 1.x's
-  `bdib` and `bdtick` return `datetime64[us, UTC]`, different from
-  the naive-but-exchange-local convention raw blpapi uses. Convert
-  via `.dt.tz_convert(...)` if your pipeline needs exchange-local
-  time. Use `request_tz="exchange"` / `output_tz="..."` to control
-  this in the call rather than after the fact.
+  `bdib` and `bdtick` return `datetime64[us, UTC]` (raw blpapi returns
+  naive exchange-local). Pass `output_tz="exchange"` in the call (gives
+  e.g. `America/New_York`), or `.dt.tz_convert(...)` afterwards.
 
 - **Partial responses are normal (raw blpapi).** Multi-security
   requests deliver `PARTIAL_RESPONSE` events first; drain until

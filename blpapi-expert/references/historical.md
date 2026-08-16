@@ -90,11 +90,13 @@ under `backend="pandas"` it surfaces as a Python date object
 (dtype `object`).
 
 For the older 0.x-style wide MultiIndex layout (one column per
-`(ticker, field)` pair, indexed by date), pivot the long result. Do
-**not** rely on `format=Format.SEMI_LONG` for this: on xbbg 1.1.x
-`SEMI_LONG` returns byte-identical output to `LONG` (it does not
-pivot, verified). Run `assets/preflight.py` to confirm what it does on
-your version.
+`(ticker, field)` pair, indexed by date), pivot the long result.
+`format=Format.SEMI_LONG` gives fields-as-columns on current xbbg
+(verified 1.4.6: `[ticker, date, <one column per field>]` with a
+RangeIndex, `ticker` and `date` staying as columns) but was a no-op on
+1.1.x (byte-identical to `LONG`, verified). Pivoting the long result
+works on every version; run `assets/preflight.py` to confirm what
+`SEMI_LONG` does on yours.
 
 ```python
 from xbbg.services import Format

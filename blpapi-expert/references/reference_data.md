@@ -62,11 +62,11 @@ AAPL US Equity     VOLUME            "51232582"
 AAPL US Equity     EQY_FUND_CRNCY    "USD"
 ```
 
-`value`'s dtype is **mix-dependent** (verified on xbbg 1.1.0): an
-all-numeric field set comes back typed `float64`, but as soon as any
-string field (here `EQY_FUND_CRNCY`) is in the request the shared
-column becomes `object` and the numbers arrive as strings, as shown
-above. Don't rely on either behavior; use `Format.LONG_TYPED` or split
+`value`'s dtype is **mix-dependent** (verified on xbbg 1.1.0 and
+1.4.6): an all-numeric field set comes back typed `float64`, but as
+soon as any string field (here `EQY_FUND_CRNCY`) is in the request the
+shared column becomes a string dtype (`object` on pandas 2, `str` on
+pandas 3) and the numbers arrive as strings, as shown above. Don't rely on either behavior; use `Format.LONG_TYPED` or split
 the request by type. The 0.x-style wide layout (one column per field,
 indexed by ticker) is not the default. Two ways to recover it:
 

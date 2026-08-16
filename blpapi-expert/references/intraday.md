@@ -87,6 +87,12 @@ dtypes:  ticker=str, time=datetime64[us, UTC],
          open/high/low/close/volume=float64, numEvents=int32
 ```
 
+Verified xbbg 1.4.6 (30-minute AAPL bars): the same columns plus a
+trailing `value` column (the bar's traded value, `sum(price*size)`,
+VWAP-friendly), so `[..., numEvents, value]`; `time` still
+`datetime64[us, UTC]`, and `output_tz="exchange"` yields
+`datetime64[us, America/New_York]` for a US listing.
+
 `time` is **UTC-tagged**, not naive. This differs from the raw-blpapi
 convention (naive but exchange-local). Convert downstream with
 `.dt.tz_convert(...)` if your pipeline expects exchange-local time,

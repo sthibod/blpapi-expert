@@ -28,9 +28,11 @@ Excel-shorthand aliases (`Currency`, `Per`, `Days`, `Fill`, `Points`,
 `CshAdjNormal`, `CshAdjAbnormal`, `CapChg`, `UseDPDF`, `Calendar`,
 `PerAdj`, `Quote`, `QuoteType`) map to these elements on xbbg
 **1.2.0 and later**. They **do not exist on 1.1.x** and older: passing
-them is rejected as an unrecognized element (the alias name is not on
-the request schema). Default to canonical names; reach for aliases
-only when the installed `xbbg.__version__` is 1.2.0 or newer.
+them raises `BlpValidationError: Invalid argument: element '<X>' not
+found` (after a `UserWarning` about the unknown parameter), because the
+alias name is not on the request schema. Default to canonical names;
+reach for aliases only when the installed `xbbg.__version__` is 1.2.0
+or newer.
 
 Need to verify the canonical name on the user's installed version?
 

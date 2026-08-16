@@ -73,13 +73,14 @@ indexed by ticker) is not the default. Two ways to recover it:
 ```python
 from xbbg.services import Format
 
-# Option 1: typed columns. value splits into value_f64 / value_i64 /
-# value_str / value_bool / value_date / value_ts. Strings remain as
-# strings; numbers come back as floats.
+# Option 1: typed columns, robust to ANY field mix. value splits into
+# value_f64 / value_i64 / value_str / value_bool / value_date /
+# value_ts. Strings stay strings; numbers come back as floats.
 df = blp.bdp(tickers, flds, format=Format.LONG_TYPED, backend="pandas")
 # Then df["value_f64"] is float64; df["value_str"] is object/string
 
-# Option 2: manual pivot from default LONG. Coerce per-field if needed.
+# Option 2: manual pivot from default LONG. Coerce only the columns
+# that came back as strings (i.e. when a text field rode along).
 df_long = blp.bdp(tickers, flds, backend="pandas")
 df_wide = df_long.pivot(index="ticker", columns="field", values="value")
 # All cells are strings; coerce numeric columns explicitly:

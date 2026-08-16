@@ -196,6 +196,13 @@ details.
 
 ## Changelog
 
+- **1.1.1 (2026-08-16)**: three refinements found while reconciling a
+  Terminal-verified local fork: `historical.md` no longer suggests
+  `Format.SEMI_LONG` for the wide layout (it does not pivot on xbbg
+  1.1.x; pivot explicitly), the rejected-alias error text in
+  `historical.md` and `overrides.md` now carries the exact
+  `BlpValidationError: Invalid argument: element '<X>' not found`
+  string, and `reference_data.md` explains when coercion is needed.
 - **1.1.0 (2026-08-16)**: currency refresh plus tooling. Re-verified
   the xbbg 1.x premise against PyPI (latest 1.4.6, Python 3.10 to
   3.14, Apache-2.0, source now under `xbbg-org`). Reframed the version

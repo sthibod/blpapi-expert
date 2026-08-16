@@ -196,7 +196,7 @@ details.
 
 ## Changelog
 
-- **1.2.0 (2026-08-16)**: currency refresh plus tooling. Re-verified
+- **1.1.0 (2026-08-16)**: currency refresh plus tooling. Re-verified
   the xbbg 1.x premise against PyPI (latest 1.4.6, Python 3.10 to
   3.14, Apache-2.0, source now under `xbbg-org`). Reframed the version
   guidance so the Excel-alias caveat reads as a legacy (1.1.x and
@@ -212,8 +212,9 @@ details.
   stale "schemas not generated yet" contingency, tightened the gotchas
   list, added `metadata.version` to the frontmatter, and made
   `pack.ps1` exit 0 on success.
-- **1.0.1 (2026-06-28)**: deployment-readiness review fixes.
-- **1.0.0 (2026-05-01)**: initial public release.
+- **1.0.0 (2026-06-28)**: first reviewed public release (tag `v1.0.0`),
+  incorporating the deployment-readiness review fixes over the
+  2026-05-01 initial commit.
 
 ## License
 

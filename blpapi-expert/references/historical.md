@@ -90,8 +90,11 @@ under `backend="pandas"` it surfaces as a Python date object
 (dtype `object`).
 
 For the older 0.x-style wide MultiIndex layout (one column per
-`(ticker, field)` pair, indexed by date), pivot or use
-`format=Format.SEMI_LONG`:
+`(ticker, field)` pair, indexed by date), pivot the long result. Do
+**not** rely on `format=Format.SEMI_LONG` for this: on xbbg 1.1.x
+`SEMI_LONG` returns byte-identical output to `LONG` (it does not
+pivot, verified). Run `assets/preflight.py` to confirm what it does on
+your version.
 
 ```python
 from xbbg.services import Format
@@ -120,7 +123,8 @@ For most analyst workflows you want CALENDAR. For backtests anchored on a specif
 `Currency`, `Days`, `Fill`, `Points`, `CshAdjNormal`, `CshAdjAbnormal`,
 `CapChg`, `UseDPDF`, `Calendar` all map to canonical Bloomberg
 elements via xbbg's alias table on **1.2.0 and later**. On 1.1.x and
-older they raise `BlpValidationError: element '<X>' not found`. Always
+older they raise `BlpValidationError: Invalid argument: element '<X>'
+not found` (after a `UserWarning` about the unknown parameter). Always
 prefer canonical names (`periodicitySelection`,
 `periodicityAdjustment`, `currency`, `nonTradingDayFillOption`,
 `nonTradingDayFillMethod`, `maxDataPoints`, `adjustmentNormal`,

@@ -44,10 +44,10 @@ HistoricalDataRequest:
 
 ## Canonical xbbg pattern
 
-xbbg 1.x: use **canonical Bloomberg element names** as kwargs.
-Excel-shorthand aliases (`Per`, `Currency`, `Days`, `Fill`) were added
-in 1.2.0 and **are not present on 1.1.x** (calling them is rejected as
-an unrecognized element). Canonical names work on every 1.x release.
+xbbg 1.x: use **canonical Bloomberg element names** as kwargs. They
+work on every 1.x release. Excel-shorthand aliases (`Per`, `Currency`,
+`Days`, `Fill`) exist from 1.2.0 on; on 1.1.x and older they are
+rejected as an unrecognized element.
 
 ```python
 from xbbg import blp
@@ -119,8 +119,8 @@ For most analyst workflows you want CALENDAR. For backtests anchored on a specif
 **Excel-shorthand kwarg compatibility on xbbg 1.x.** `Per`, `PerAdj`,
 `Currency`, `Days`, `Fill`, `Points`, `CshAdjNormal`, `CshAdjAbnormal`,
 `CapChg`, `UseDPDF`, `Calendar` all map to canonical Bloomberg
-elements via xbbg's alias table, but only on **1.2.0+**. On 1.1.x
-they raise `BlpValidationError: element '<X>' not found`. Always
+elements via xbbg's alias table on **1.2.0 and later**. On 1.1.x and
+older they raise `BlpValidationError: element '<X>' not found`. Always
 prefer canonical names (`periodicitySelection`,
 `periodicityAdjustment`, `currency`, `nonTradingDayFillOption`,
 `nonTradingDayFillMethod`, `maxDataPoints`, `adjustmentNormal`,

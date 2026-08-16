@@ -33,8 +33,8 @@ pandas DataFrames.
 from xbbg import blp
 
 # Snapshot: scalar fields, multiple securities. Long-format default:
-# columns = [ticker, field, value]. value is string-typed under
-# Format.LONG; pivot or coerce per the type-handling section below.
+# columns = [ticker, field, value]. value's dtype under Format.LONG
+# depends on the field mix (see below); pivot or coerce accordingly.
 df = blp.bdp(
     tickers=["AAPL US Equity", "MSFT US Equity", "GOOGL US Equity"],
     flds=["PX_LAST", "VOLUME", "CUR_MKT_CAP", "EQY_DVD_YLD_IND"],
@@ -62,9 +62,13 @@ AAPL US Equity     VOLUME            "51232582"
 AAPL US Equity     EQY_FUND_CRNCY    "USD"
 ```
 
-`value` is **string-typed** even for numeric fields. The
-0.x-style wide layout (one column per field, indexed by ticker) is
-not the default. Two ways to recover it:
+`value`'s dtype is **mix-dependent** (verified on xbbg 1.1.0): an
+all-numeric field set comes back typed `float64`, but as soon as any
+string field (here `EQY_FUND_CRNCY`) is in the request the shared
+column becomes `object` and the numbers arrive as strings, as shown
+above. Don't rely on either behavior; use `Format.LONG_TYPED` or split
+the request by type. The 0.x-style wide layout (one column per field,
+indexed by ticker) is not the default. Two ways to recover it:
 
 ```python
 from xbbg.services import Format

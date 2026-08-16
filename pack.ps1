@@ -42,6 +42,12 @@ $null = New-Item -ItemType Directory -Path $stage
 # build zips).
 robocopy $src "$stage\blpapi-expert" /E /XF "*.zip" | Out-Null
 
+# robocopy exit codes 0-7 all mean success (1 = "files were copied");
+# 8+ means at least one copy failed. Fail loudly on the latter only.
+if ($LASTEXITCODE -ge 8) {
+    throw "robocopy failed with exit code $LASTEXITCODE"
+}
+
 # Sanity check: the staged copy should have files in it.
 $stagedCount = (Get-ChildItem -Recurse -File "$stage\blpapi-expert").Count
 if ($stagedCount -lt 10) {
@@ -65,3 +71,7 @@ Write-Host "OK: $($item.Name), ${sizeKb} KB ($stagedCount files)"
 
 # Wipe staging
 Remove-Item -Recurse -Force $stage
+
+# Explicit success. Without this, robocopy's exit code 1 (a success
+# code) leaks out as the script's exit code and looks like a failure.
+exit 0

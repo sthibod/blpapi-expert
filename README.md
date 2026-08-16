@@ -136,8 +136,16 @@ The skill therefore defaults to canonical Bloomberg element names
 on every 1.x release, prints `xbbg.__version__` as a preflight step,
 and includes a defensive-probe pattern that prints the actual return
 type and shape before building parsing logic on top of any xbbg call.
-The references were verified on xbbg 1.1/1.2; when the installed
-version is newer, the runtime wins over the prose.
+The references were verified live against a Bloomberg Terminal on
+both xbbg 1.1.0 (blpapi 3.26.3.1) and xbbg 1.4.6 (blpapi 3.26.7.1,
+pandas 3.0, in a clean venv) on 2026-08-16; when the installed
+version is newer still, the runtime wins over the prose. What
+changed between those two: `Format.SEMI_LONG` pivots on 1.4.6 (a
+no-op on 1.1.x), the Excel-alias table is present on 1.4.6, and
+`bdib` gained a trailing `value` column. What held: the mix-dependent
+`bdp` dtype, `bdh` shape and typing, `LONG_TYPED` /
+`LONG_WITH_METADATA` columns, verbatim `bds` subfield columns,
+UTC-tagged intraday timestamps, `bschema` / `bflds` / `fieldInfo`.
 
 Last checked against PyPI on 2026-08-16: xbbg 1.4.6 (released
 2026-08-07), Python `>=3.10,<3.15`, Apache-2.0, source at
@@ -196,6 +204,15 @@ details.
 
 ## Changelog
 
+- **1.1.2 (2026-08-16)**: verified live on xbbg 1.4.6 (clean venv,
+  blpapi 3.26.7.1, pandas 3.0) alongside the desk's 1.1.0, both
+  against a logged-in Terminal, using `assets/preflight.py` plus an
+  extra probe. Sharpened the version-sensitive claims accordingly:
+  `Format.SEMI_LONG` pivots on 1.4.6 (`[ticker, date, <fields>]`) and
+  was a no-op only on 1.1.x; the mixed-type `bdp` column is a string
+  dtype (`object` on pandas 2, `str` on pandas 3); `bdib` on 1.4.6
+  appends a `value` column. Everything else in the references held
+  unchanged on 1.4.6.
 - **1.1.1 (2026-08-16)**: three refinements found while reconciling a
   Terminal-verified local fork: `historical.md` no longer suggests
   `Format.SEMI_LONG` for the wide layout (it does not pivot on xbbg

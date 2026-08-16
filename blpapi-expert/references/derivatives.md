@@ -67,11 +67,13 @@ opt_data = blp.bdp(option_tickers, fields,
                    format=Format.LONG_TYPED, backend="pandas")
 ```
 
-### Type handling: bdp returns strings under default Format.LONG
+### Type handling: bdp value dtype is mix-dependent under Format.LONG
 
-Under the default `Format.LONG`, `bdp` returns `value` as a string,
-even for numeric fields like `IVOL_MID` and `OPT_STRIKE_PX`. Two
-clean fixes:
+Under the default `Format.LONG`, `bdp`'s `value` column is typed only
+when every requested field is numeric; the moment a string field such
+as `OPT_PUT_CALL` rides along, the whole column becomes `object` and
+`IVOL_MID` / `OPT_STRIKE_PX` arrive as strings (verified xbbg 1.1.0).
+Option requests almost always mix types, so two clean fixes:
 
 ```python
 # Option 1, Format.LONG_TYPED. Numeric values land in value_f64.

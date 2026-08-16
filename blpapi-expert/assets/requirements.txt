@@ -1,0 +1,20 @@
+# blpapi-expert Python dependencies.
+#
+#   pip install -r requirements.txt
+#
+# blpapi is NOT on PyPI: it ships from Bloomberg's own package index, added
+# below as an extra index. xbbg is on PyPI and pulls its own dependencies
+# (narwhals, pyarrow) from PyPI. pip searches both indexes and resolves each
+# package from wherever it exists.
+#
+# Security note: --extra-index-url merges candidates from PyPI and the
+# Bloomberg index, so in principle a same-named public package could shadow
+# a private one. blpapi is not published to PyPI, so the risk is low here.
+# For the strongest isolation (blpapi pulled ONLY from Bloomberg's index)
+# plus a live validation step, prefer:  python setup.py
+#
+# Requires Python >= 3.10. A logged-in Bloomberg Terminal is needed at run
+# time (not for install).
+--extra-index-url https://blpapi.bloomberg.com/repository/releases/python/simple/
+blpapi
+xbbg

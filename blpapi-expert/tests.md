@@ -123,8 +123,8 @@ Good output explicitly distinguishes the two and either picks one with a stated 
 
 ---
 
-## How to run these (once Phase 4 starts)
+## How to run these
 
-Spawn three subagents in parallel, each with the skill loaded but no human context. Give each one of the three Prompt N entries. Save outputs as `phase4_outputs/test{1,2,3}.py` and review by hand.
+Spawn one subagent per prompt with the skill loaded and no human context, save each output, and review by hand (on the Bloomberg machine, run it). The `skill-creator` skill's eval loop is the current tooling for this: mirror the prompts into `evals/evals.json` to get a with-skill vs baseline benchmark, and feed the should-trigger / should-not-trigger sets above to its description optimizer.
 
-For Phase 6, expand the prompt set to 8–10 covering bulk data, field discovery, real-time subscriptions, adjustment overrides, and a multi-security partial-response scenario.
+The Phase 4 / Phase 6 runs that produced the current skill are archived in the repository under `archive/`.

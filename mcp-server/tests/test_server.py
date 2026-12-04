@@ -96,7 +96,8 @@ def test_lists_all_tools(srv):
         async with Client(srv.mcp) as c:
             return {t.name for t in (await c.list_tools()).tools}
     assert asyncio.run(run()) == {"bdp", "bdh", "bds", "intraday_bars", "intraday_ticks",
-                                  "field_search", "field_info", "security_lookup", "usage"}
+                                  "field_search", "field_info", "security_lookup", "usage",
+                                  "run_screen", "portfolio_holdings"}
 
 
 def test_bdp_wide_and_errors(srv):
@@ -183,3 +184,97 @@ def test_bloomberg_exception_becomes_readable_error(srv):
     srv._BLP.abdp = boom
     res = call(srv, "bdp", {"tickers": "AAPL US Equity", "fields": "PX_LAST"})
     assert res.is_error and "Terminal running" in res.content[0].text
+
+
+# --- screens, portfolios, sanity flags -------------------------------------
+
+def _tree(paths_vals):
+    return pd.DataFrame([{"path": p, "type": "x",
+                          "value_str": v if isinstance(v, str) else None,
+                          "value_num": v if not isinstance(v, str) else float("nan")}
+                         for p, v in paths_vals])
+
+
+def test_run_screen_pivots_tree(srv):
+    async def abeqs(screen, **kw):
+        srv._BLP.calls.append(("beqs", screen, kw))
+        return _tree([
+            ("data.fieldDisplayUnits.Market Cap", "Millions"),
+            ("data.securityData[0].security", "AAA US"),
+            ("data.securityData[0].fieldData.Ticker", "AAA US"),
+            ("data.securityData[0].fieldData.Market Cap", 120.5),
+            ("data.securityData[1].security", "BBB US"),
+            ("data.securityData[1].fieldData.Ticker", "BBB US"),
+            ("data.securityData[1].fieldData.Market Cap", 80.0),
+        ])
+    srv._BLP.abeqs = abeqs
+    out = payload(call(srv, "run_screen", {"screen_name": "My Screen"}))
+    assert out["columns"] == ["security", "Ticker", "Market Cap"]
+    assert out["rows"] == [["AAA US", "AAA US", 120.5], ["BBB US", "BBB US", 80.0]]
+    assert srv._BLP.calls[-1][2] == {"screen_type": "PRIVATE", "backend": "pandas"}
+
+
+def test_run_screen_as_of_uses_raw_pitdate(srv, monkeypatch):
+    seen = {}
+    def fake(screen, screen_type, group, ymd):
+        seen.update(screen=screen, ymd=ymd)
+        return [{"security": "AAA US", "Ticker": "AAA US"}], ["security", "Ticker"], []
+    monkeypatch.setattr(srv, "_beqs_point_in_time", fake)
+    out = payload(call(srv, "run_screen", {"screen_name": "My Screen", "as_of": "2026-11-04"}))
+    assert seen == {"screen": "My Screen", "ymd": "20261104"}
+    assert out["as_of"] == "2026-11-04" and out["row_count"] == 1
+
+
+def test_portfolio_adds_client_suffix_and_backdates(srv):
+    async def abport(pid, field, **kw):
+        srv._BLP.calls.append(("bport", pid, field, kw))
+        return _tree([
+            ("securityData[0].security", pid),
+            ("securityData[0].fieldData.PORTFOLIO_MPOSITION[0].Security", "AAPL US Equity"),
+            ("securityData[0].fieldData.PORTFOLIO_MPOSITION[0].Position", 100.0),
+            ("securityData[0].fieldData.PORTFOLIO_MPOSITION[1].Security", "MSFT US Equity"),
+            ("securityData[0].fieldData.PORTFOLIO_MPOSITION[1].Position", 50.0),
+        ])
+    srv._BLP.abport = abport
+    out = payload(call(srv, "portfolio_holdings", {"portfolio_id": "U1-2", "as_of": "2026-11-04"}))
+    assert out["columns"] == ["Security", "Position"]
+    assert out["rows"] == [["AAPL US Equity", 100.0], ["MSFT US Equity", 50.0]]
+    _, pid, field, kw = srv._BLP.calls[-1]
+    assert pid == "U1-2 Client" and field == "PORTFOLIO_MPOSITION"
+    assert kw["REFERENCE_DATE"] == "20261104"
+
+
+def test_portfolio_error_rows_become_tool_error(srv):
+    async def abport(pid, field, **kw):
+        return _tree([("securityData[0].securityError.category", "BAD_SEC"),
+                      ("securityData[0].securityError.message", "Unknown/Invalid Security")])
+    srv._BLP.abport = abport
+    res = call(srv, "portfolio_holdings", {"portfolio_id": "nope"})
+    assert res.is_error and "Unknown/Invalid Security" in res.content[0].text
+
+
+def test_sanity_flags():
+    from blpapi_mcp import sanity
+    rows = [{"security": "AAPL", "BEST_PE_RATIO": 36.1, "CUR_MKT_CAP": 5.0e12, "CRNCY_ADJ_MKT_CAP": 4.6e6},
+            {"security": "MSFT", "BEST_PE_RATIO": 20.7, "CUR_MKT_CAP": 3.3e12, "CRNCY_ADJ_MKT_CAP": 3.1e6},
+            {"security": "NVDA", "BEST_PE_RATIO": 8.86, "CUR_MKT_CAP": 3.3e12, "CRNCY_ADJ_MKT_CAP": 3.0e6},
+            {"security": "LOSS", "BEST_PE_RATIO": -4.0, "CUR_MKT_CAP": 1e9, "CRNCY_ADJ_MKT_CAP": 1e3}]
+    flags = sanity.check(rows, ["BEST_PE_RATIO", "CUR_MKT_CAP", "CRNCY_ADJ_MKT_CAP"])
+    text = "\n".join(flags)
+    assert "NVDA BEST_PE_RATIO" in text and "outlier" in text
+    assert "MSFT BEST_PE_RATIO" not in text
+    assert "LOSS BEST_PE_RATIO" in text and "negative" in text
+    assert "raw units and others in millions" in text
+    assert sanity.check(rows[:2], ["PX_LAST"]) == []
+
+
+def test_security_lookup_pivots_tree(srv):
+    async def ablkp(query, **kw):
+        return _tree([("results[0].security", "AAPL US<equity>"),
+                      ("results[0].description", "Apple Inc (U.S.)"),
+                      ("results[1].security", "AAPL LN<equity>"),
+                      ("results[1].description", "Apple Inc (London)")])
+    srv._BLP.ablkp = ablkp
+    out = payload(call(srv, "security_lookup", {"query": "Apple"}))
+    assert out["columns"] == ["security", "description"]
+    assert out["rows"][0] == ["AAPL US<equity>", "Apple Inc (U.S.)"]

@@ -9,6 +9,7 @@ output shapes can be checked on the installed xbbg version.
 
 import asyncio
 import json
+import os
 from datetime import date, timedelta
 
 from mcp import Client
@@ -41,8 +42,17 @@ async def main() -> int:
                            "end_datetime": f"{day} 10:30", "interval_minutes": 10}),
         ("intraday_ticks", {"ticker": "AAPL US Equity", "start_datetime": f"{day} 10:00",
                             "end_datetime": f"{day} 10:01"}),
-        ("usage", {}),
     ]
+    if os.environ.get("BLP_SMOKE_SCREEN"):
+        calls.append(("run_screen", {"screen_name": os.environ["BLP_SMOKE_SCREEN"]}))
+    if os.environ.get("BLP_SMOKE_PORTFOLIO"):
+        calls.append(("portfolio_holdings", {"portfolio_id": os.environ["BLP_SMOKE_PORTFOLIO"]}))
+        calls.append(("portfolio_holdings", {"portfolio_id": os.environ["BLP_SMOKE_PORTFOLIO"],
+                                             "field": "PORTFOLIO_MWEIGHT"}))
+    calls.append(("bdp", {"tickers": ["AAPL US Equity", "MSFT US Equity", "NVDA US Equity"],
+                          "fields": ["BEST_PE_RATIO", "BEST_EPS", "PX_LAST"],
+                          "overrides": {"BEST_FPERIOD_OVERRIDE": "1BF"}}))
+    calls.append(("usage", {}))
     failures = 0
     async with Client(mcp) as client:
         for name, args in calls:

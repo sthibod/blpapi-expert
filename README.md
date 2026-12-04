@@ -72,7 +72,8 @@ Claude Desktop's directory, where Claude Code does not look.)
 
 `mcp-server/` holds a small MCP server that lets Claude Desktop or
 Claude Code on the Terminal PC call Bloomberg directly (`bdp`, `bdh`,
-`bds`, intraday bars and ticks, field search, security lookup), with
+`bds`, intraday bars and ticks, field search, security lookup, saved
+screens, portfolio holdings), with
 per-call caps and a daily usage budget. It runs locally over stdio
 only. The skill tells Claude when to call those tools and when to
 write code instead. Setup and registration: `mcp-server/README.md`.
@@ -224,6 +225,16 @@ details.
 
 ## Changelog
 
+- **1.4.0 (2026-12-04)**: `blpapi-mcp` 0.2.0 adds `run_screen` (saved
+  EQS screens, with point-in-time through a raw `PiTDate` override)
+  and `portfolio_holdings` (PORT / PRTU positions, weights and cost
+  data, with `REFERENCE_DATE` backdating), both pivoting xbbg's
+  flattened tree into one row per security. `bdp` now returns
+  `sanity_flags` for peer-outlier ratios, non-positive P/E and
+  raw-vs-millions unit mismatches. `references/mcp_tools.md` gains a
+  sanity-check procedure: read the flags, recompute outliers from
+  inputs, and cross-check against S&P Capital IQ when its connector
+  is in the same chat. Bundle rebuilt.
 - **1.3.0 (2026-12-04)**: added `mcp-server/`, a local stdio MCP
   server (`blpapi-mcp` 0.1.0) wrapping xbbg 1.8.1 with `bdp`, `bdh`,
   `bds`, `intraday_bars`, `intraday_ticks`, `field_search`,

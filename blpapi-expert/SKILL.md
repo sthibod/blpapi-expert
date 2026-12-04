@@ -167,8 +167,8 @@ Map the user's question to a request type, then to a reference file:
 | Real-time streaming | subscription on `//blp/mktdata` | `xbbg.blp.subscribe` / `asubscribe` | `references/subscriptions.md` |
 | Field metadata / FLDS-style search | request on `//blp/apiflds` | `xbbg.blp.bflds` / `fieldInfo` / `fieldSearch` | `assets/schemas/schema_apiflds.txt` + `assets/examples/ApiFieldsExample.py` |
 | Security lookup / autocomplete | request on `//blp/instruments` | `xbbg.blp.blkp` | `assets/examples/SecurityLookupExample.py` |
-| Equity screening (BEQS) | `BeqsRequest` | `xbbg.blp.beqs` | `assets/schemas/schema_refdata.txt` |
-| Portfolio data | `PortfolioDataRequest` | `xbbg.blp.bport` | `assets/schemas/schema_refdata.txt` |
+| Equity screening (BEQS) | `BeqsRequest` | `xbbg.blp.beqs` (returns a flattened tree; pivot) | `references/screens_portfolio_bql.md` |
+| Portfolio data / BQL | `PortfolioDataRequest` / `//blp/bqlsvc` | `xbbg.blp.bport` / `bql` (BQL needs an API entitlement) | `references/screens_portfolio_bql.md` |
 | Saved Bloomberg searches (BSRCH) | `ExcelGetGridRequest` on `//blp/exrsvc` | `xbbg.blp.bsrch` | (no dedicated ref, short surface) |
 | Runtime schema introspection | per-service | `xbbg.blp.bschema` / `bops` | (use directly) |
 
@@ -215,10 +215,9 @@ members = blp.bds("SPX Index", "INDX_MEMBERS", backend="pandas")
 
 ### Default response shape: long format, mixed typing
 
-Default `format=Format.LONG` for every endpoint. Shape (the security
-column is `ticker` by default; on xbbg 1.8+ that emits a
-`FutureWarning`, and `configure(key_column="security")` renames it
-`security`, which becomes the default in the next major release):
+Default `format=Format.LONG` for every endpoint. Shape (security column
+`ticker` warns on xbbg 1.8+; `configure(key_column="security")` renames
+it `security`, the default from the next major release):
 
 | Endpoint | Default columns | Notes |
 |---|---|---|
@@ -423,6 +422,7 @@ question hits one of these triggers:
 | Ticker formatting ambiguous, yellow key uncertain | `references/tickers_yellow_keys.md` |
 | Response handling, partial responses, errors, retries | `references/errors.md` |
 | Vol surface, option chains, Greeks, futures chain | `references/derivatives.md` |
+| EQS screens, PORT portfolios, BQL, ASKBB | `references/screens_portfolio_bql.md` |
 | Request element / enum / datatype uncertain | `assets/schemas/schema_<service>.txt` |
 | Reference-data field or override *name* existence uncertain | runtime `//blp/apiflds` (`bflds` / `fieldInfo` / `fieldSearch`); the static dumps don't list field names |
 | Installed versions, live shapes, or alias support in doubt | run `assets/preflight.py` |

@@ -329,20 +329,41 @@ def test_option_surface_flags_decimal_feed(srv):
     assert any("decimals" in n for n in out["notes"])
 
 
-def test_curve_and_govt_lookup(srv):
-    async def abcurves(**kw):
-        srv._BLP.calls.append(("bcurves", kw))
-        return _tree([("results[0].curve", "YCGT0025 Index"),
-                      ("results[0].description", "US Treasury Actives Curve")])
-    async def abgovts(query, **kw):
-        srv._BLP.calls.append(("bgovts", query, kw))
-        return pd.DataFrame({"parseky": ["T 4 11/15/35 Govt"], "name": ["US TREASURY N/B"]})
-    srv._BLP.abcurves, srv._BLP.abgovts = abcurves, abgovts
-    out = payload(call(srv, "curve_lookup", {"country": "US", "curve_type": "GOVT"}))
-    assert out["rows"] == [["YCGT0025 Index", "US Treasury Actives Curve"]]
-    assert srv._BLP.calls[-1][1] == {"backend": "pandas", "country": "US", "curve_type": "GOVT"}
-    out = payload(call(srv, "govt_lookup", {"query": "T"}))
-    assert out["columns"] == ["parseky", "name"]
+def test_option_surface_merges_second_root_and_chain_is_one_point(srv):
+    from datetime import timedelta
+    near = (date.today() + timedelta(days=10)).strftime("%m/%d/%y")
+    chain = [f"{root} {near} C{k} Index" for k in (100, 105) for root in ("SPXW", "SPX")]
+    _install_options(srv)
+
+    async def abds(ticker, fld, **kw):
+        return pd.DataFrame({"security": [ticker] * len(chain), "field": [fld] * len(chain),
+                             "Security Description": chain})
+    srv._BLP.abds = abds
+    before = srv.USAGE.summary()["data_points_today"]
+    out = payload(call(srv, "option_surface", {"underlying": "SPX Index"}))
+    assert [r[0] for r in out["rows"]] == [f"SPX {near} C100 Index", f"SPX {near} C105 Index"]
+    assert any("second root" in n for n in out["notes"])
+    # spot + chain + one IVOL_MID per priced contract; not one point per chain ticker
+    assert out["usage"]["data_points_today"] - before == 4
+
+
+def test_curve_and_govt_lookup(srv, monkeypatch):
+    seen = []
+
+    def fake(request_name, params):
+        seen.append((request_name, params))
+        if request_name == "curveListRequest":
+            return ([{"curve": "YCGT0025 Index", "description": "US Treasury Actives Curve",
+                      "type": "GOVT"}], ["curve", "description", "type"])
+        return [{"parseky": "91282CRX Govt", "name": "United States Treasury Note/Bond",
+                 "ticker": "T"}], ["parseky", "name", "ticker"]
+    monkeypatch.setattr(srv, "_instruments_list", fake)
+    out = payload(call(srv, "curve_lookup", {"country": "us", "curve_type": "govt"}))
+    assert out["rows"] == [["YCGT0025 Index", "US Treasury Actives Curve", "GOVT"]]
+    assert seen[-1] == ("curveListRequest", {"countryCode": "US", "type": "GOVT", "maxResults": 25})
+    out = payload(call(srv, "govt_lookup", {"query": "T", "max_results": 5}))
+    assert out["columns"] == ["parseky", "name", "ticker"]
+    assert seen[-1] == ("govtListRequest", {"query": "T", "partialMatch": True, "maxResults": 5})
     assert call(srv, "curve_lookup", {}).is_error
 
 
@@ -380,4 +401,6 @@ def test_comp_table_peers_units_and_flags(srv):
     flags = "\n".join(out["sanity_flags"])
     assert "CCC LN Equity BEST_PE_RATIO" in flags and "Mixed currencies" in flags
     assert "raw units and others in millions" not in flags
+    assert "pull BEST_EPS" in flags
+    assert dict(zip(cols, out["rows"][-1]))["CUR_MKT_CAP"] is None  # mixed currencies
     assert srv._BLP.calls[-1][3]["BEST_FPERIOD_OVERRIDE"] == "1BF"

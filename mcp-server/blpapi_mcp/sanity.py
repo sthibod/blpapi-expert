@@ -43,9 +43,10 @@ def check(rows: list[dict], fields: list[str]) -> list[str]:
             med = median(positives)
             for s, v in vals.items():
                 if v > 0 and (v < med / 2 or v > med * 2):
+                    how = ("pull BEST_EPS and PX_LAST and recompute"
+                           if PE_LIKE.search(f.upper()) else "recompute it from its inputs")
                     flags.append(f"{s} {f} = {v:.4g} vs a peer median of {med:.4g} in this "
-                                 f"request: an outlier. Check the inputs behind it (for P/E, "
-                                 f"pull BEST_EPS and PX_LAST and recompute) or cross-check "
+                                 f"request: an outlier. Check it ({how}) or cross-check "
                                  f"another source before relying on it.")
 
     money = [f for f in fields if MONEY_LIKE.search(f.upper())]

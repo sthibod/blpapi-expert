@@ -148,13 +148,14 @@ no-op on 1.1.x), the Excel-alias table is present on 1.4.6, and
 `LONG_WITH_METADATA` columns, verbatim `bds` subfield columns,
 UTC-tagged intraday timestamps, `bschema` / `bflds` / `fieldInfo`.
 
-Changes from xbbg 1.5 through 1.8.1 are folded in from the upstream
-changelog and have not yet been re-verified live: Python 3.11+, the
+Changes from xbbg 1.5 through 1.8.1 were folded in from the upstream
+changelog and verified live on 2026-12-04 (xbbg 1.8.1, blpapi
+3.26.10.1, Python 3.12, pandas 3.1): Python 3.11+, the
 deprecated `ticker` key column (`configure(key_column="security")`),
 the `id` column on `bflds` / `fieldInfo`, typed date and time values
 in `LONG_TYPED` (`value_time`) and `SEMI_LONG`, and delta-based
 subscriptions that end with `BlpSubscriptionDataLossError` on a gap.
-Run `assets/preflight.py` on 1.8.x to confirm the shapes.
+`assets/preflight.py` passes on 1.8.1.
 
 Last checked against PyPI on 2026-12-04: xbbg 1.8.1 (released
 2026-11-04), Python `>=3.11`, Apache-2.0, source at
@@ -214,7 +215,12 @@ details.
 ## Changelog
 
 - **1.2.0 (2026-12-04)**: catch-up for xbbg 1.5 through 1.8.1, taken
-  from the upstream changelog and not yet verified live. Python floor
+  from the upstream changelog and then verified live on xbbg 1.8.1
+  (preflight plus bdp, bds, bdh, bdib, bdtick, fieldInfo, bflds,
+  OPT_CHAIN and a EURUSD subscription). The live run also fixed the
+  `bflds` example (a keyword search needs `search_spec=`), documented
+  `sub.latest()` columns and its narwhals return type, the unrequested
+  subscription columns, and the `topic_states` keys. Python floor
   raised to 3.11 (SKILL.md, README, `setup.py`, `setup.ps1`,
   `requirements.txt`). Documented the deprecated `ticker` key column
   and `configure(key_column="security")`, the `id` column on

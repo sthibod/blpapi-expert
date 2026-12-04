@@ -223,7 +223,7 @@ column is `ticker` by default; on xbbg 1.8+ that emits a
 | Endpoint | Default columns | Notes |
 |---|---|---|
 | `bdp` | `[ticker, field, value]` | `value` dtype is **mix-dependent** under `LONG` (verified xbbg 1.1.0 and 1.4.6): all-numeric field set → `float64`; any string field in the request → whole column becomes a string dtype (`object` on pandas 2, `str` on pandas 3) with numbers as strings. Use `Format.LONG_TYPED` for stable typing |
-| `bdh` | `[ticker, date, field, value]` | `date` is `date32[day]` (Arrow); `value` is **already double** (typed) |
+| `bdh` | `[ticker, date, field, value]` | `date` is `date32[day]` in Arrow, Python `date` objects (dtype `object`) under pandas; `value` is **already double** (typed) |
 | `bds` | `[ticker, field, <Bloomberg-verbatim-subfield>]` | Bulk subfield columns preserve Bloomberg labels (spaces, case) |
 | `bdib` | `[ticker, time, open, high, low, close, volume, numEvents]` (1.4.6 appends `value`) | `time` is `datetime64[us, UTC]`, UTC-tagged, not naive |
 | `bdtick` | `[ticker, time, type, value, size]` | `time` is `timestamp[us, tz=UTC]` |
@@ -233,7 +233,7 @@ Format and layout toggles for analyst workflows:
 ```python
 from xbbg.services import Format
 
-# Typed columns: value splits into value_f64/i64/str/bool/date/ts.
+# Typed columns: value splits into value_f64/i64/str/bool/date/ts/time.
 # Use this whenever a request mixes numeric and string fields.
 df = blp.bdp("AAPL US Equity", ["PX_LAST", "NAME"],
              format=Format.LONG_TYPED, backend="pandas")

@@ -2,8 +2,8 @@
 name: blpapi-expert
 description: 'Bloomberg API (blpapi) and xbbg expertise. Use this skill ANY time the user mentions Bloomberg, blpapi, xbbg, BDP/BDH/BDS, Bloomberg fields, FLDS, the Bloomberg Terminal as a data source, or uses Bloomberg-style tickers like "AAPL US Equity", "SPX Index", "EURUSD Curncy", "CL1 Comdty". Also trigger on yellow keys (Equity, Comdty, Curncy, Index, Govt, Corp, Mtge, Pfd), overrides (currency hedging, fundamental periods, pricing source, split/dividend adjustment), reference data, historical data, intraday bars, intraday ticks, real-time market data subscriptions, vol surfaces, OVDV, option chains sourced from Bloomberg, security lookup, and any Element-tree response parsing. Without this skill, Claude hallucinates field names, override names, request shapes, and Element parsing patterns: load it whenever Bloomberg is even plausibly the data source, not only when the user says the word "blpapi".'
 metadata:
-  version: "1.1.2"
-  last-reviewed: "2026-08-16"
+  version: "1.2.0"
+  last-reviewed: "2026-12-04"
 ---
 
 # blpapi-expert
@@ -60,23 +60,23 @@ The same checks, done manually:
    ```
    `blpapi` is **not** on PyPI: the `--index-url` flag is required.
    Skipping it is the most common cause of `ImportError: blpapi`.
-   xbbg 1.x supports Python 3.10 through 3.14 (it declares
-   `>=3.10,<3.15`; verified on 3.14) and links a compiled Rust
-   extension against the Bloomberg C++ SDK (provided by `blpapi`).
+   xbbg 1.6+ requires Python 3.11 or newer (pip on 3.10 silently
+   installs the last 1.5.x) and links a compiled Rust extension
+   against the Bloomberg C++ SDK (provided by `blpapi`).
 3. **Print the xbbg version as the first step.** xbbg 1.x is a
    Rust-backed rewrite that diverges materially from 0.x (return
    shapes, default backend, endpoints, kwarg aliases), and the 1.x
-   line ships often (1.2 through 1.4.6, current as of 2026-08-16,
-   arrived within a few months). Within 1.x, the Excel-shorthand alias
+   line ships often (1.2 through 1.8.1, current as of 2026-12-04,
+   arrived within about six months). Within 1.x, the Excel-shorthand alias
    table (`Per`, `Currency`, `Days`, `Fill`, etc.) arrived in 1.2.0
    and is rejected as an unrecognized element on 1.1.x and older. Always:
    ```python
    import xbbg
    print(xbbg.__version__)
    ```
-   The references were verified live on xbbg 1.1.0 and 1.4.6 and are
-   written to hold across 1.x: they prefer **canonical element names**
-   (`periodicitySelection="WEEKLY"`, `currency="EUR"`,
+   References verified live on xbbg 1.1.0 and 1.4.6 (1.5 to 1.8 per
+   the xbbg changelog) aim to hold across 1.x: they prefer **canonical
+   element names** (`periodicitySelection="WEEKLY"`, `currency="EUR"`,
    `nonTradingDayFillOption="NON_TRADING_WEEKDAYS"`) over Excel
    aliases because canonical names work on every 1.x release.
 4. **First-checks when something fails:**
@@ -167,8 +167,8 @@ Map the user's question to a request type, then to a reference file:
 | Real-time streaming | subscription on `//blp/mktdata` | `xbbg.blp.subscribe` / `asubscribe` | `references/subscriptions.md` |
 | Field metadata / FLDS-style search | request on `//blp/apiflds` | `xbbg.blp.bflds` / `fieldInfo` / `fieldSearch` | `assets/schemas/schema_apiflds.txt` + `assets/examples/ApiFieldsExample.py` |
 | Security lookup / autocomplete | request on `//blp/instruments` | `xbbg.blp.blkp` | `assets/examples/SecurityLookupExample.py` |
-| Equity screening (BEQS) | `BeqsRequest` | `xbbg.blp.beqs` | `assets/schemas/schema_refdata.txt` |
-| Portfolio data | `PortfolioDataRequest` | `xbbg.blp.bport` | `assets/schemas/schema_refdata.txt` |
+| Equity screening (BEQS) | `BeqsRequest` | `xbbg.blp.beqs` (returns a flattened tree; pivot) | `references/screens_portfolio_bql.md` |
+| Portfolio data / BQL | `PortfolioDataRequest` / `//blp/bqlsvc` | `xbbg.blp.bport` / `bql` (BQL needs an API entitlement) | `references/screens_portfolio_bql.md` |
 | Saved Bloomberg searches (BSRCH) | `ExcelGetGridRequest` on `//blp/exrsvc` | `xbbg.blp.bsrch` | (no dedicated ref, short surface) |
 | Runtime schema introspection | per-service | `xbbg.blp.bschema` / `bops` | (use directly) |
 
@@ -215,12 +215,14 @@ members = blp.bds("SPX Index", "INDX_MEMBERS", backend="pandas")
 
 ### Default response shape: long format, mixed typing
 
-Default `format=Format.LONG` for every endpoint. Shape:
+Default `format=Format.LONG` for every endpoint. Shape (security column
+`ticker` warns on xbbg 1.8+; `configure(key_column="security")` renames
+it `security`, the default from the next major release):
 
 | Endpoint | Default columns | Notes |
 |---|---|---|
 | `bdp` | `[ticker, field, value]` | `value` dtype is **mix-dependent** under `LONG` (verified xbbg 1.1.0 and 1.4.6): all-numeric field set → `float64`; any string field in the request → whole column becomes a string dtype (`object` on pandas 2, `str` on pandas 3) with numbers as strings. Use `Format.LONG_TYPED` for stable typing |
-| `bdh` | `[ticker, date, field, value]` | `date` is `date32[day]` (Arrow); `value` is **already double** (typed) |
+| `bdh` | `[ticker, date, field, value]` | `date` is `date32[day]` in Arrow, Python `date` objects (dtype `object`) under pandas; `value` is **already double** (typed) |
 | `bds` | `[ticker, field, <Bloomberg-verbatim-subfield>]` | Bulk subfield columns preserve Bloomberg labels (spaces, case) |
 | `bdib` | `[ticker, time, open, high, low, close, volume, numEvents]` (1.4.6 appends `value`) | `time` is `datetime64[us, UTC]`, UTC-tagged, not naive |
 | `bdtick` | `[ticker, time, type, value, size]` | `time` is `timestamp[us, tz=UTC]` |
@@ -230,7 +232,7 @@ Format and layout toggles for analyst workflows:
 ```python
 from xbbg.services import Format
 
-# Typed columns: value splits into value_f64/i64/str/bool/date/ts.
+# Typed columns: value splits into value_f64/i64/str/bool/date/ts/time.
 # Use this whenever a request mixes numeric and string fields.
 df = blp.bdp("AAPL US Equity", ["PX_LAST", "NAME"],
              format=Format.LONG_TYPED, backend="pandas")
@@ -420,6 +422,7 @@ question hits one of these triggers:
 | Ticker formatting ambiguous, yellow key uncertain | `references/tickers_yellow_keys.md` |
 | Response handling, partial responses, errors, retries | `references/errors.md` |
 | Vol surface, option chains, Greeks, futures chain | `references/derivatives.md` |
+| EQS screens, PORT portfolios, BQL, ASKBB | `references/screens_portfolio_bql.md` |
 | Request element / enum / datatype uncertain | `assets/schemas/schema_<service>.txt` |
 | Reference-data field or override *name* existence uncertain | runtime `//blp/apiflds` (`bflds` / `fieldInfo` / `fieldSearch`); the static dumps don't list field names |
 | Installed versions, live shapes, or alias support in doubt | run `assets/preflight.py` |
@@ -449,7 +452,7 @@ question hits one of these triggers:
   Robust fixes: split the request by type, or pass
   `format=Format.LONG_TYPED` for typed `value_f64` / `value_i64` /
   `value_str` / `value_bool` / `value_date` / `value_ts` columns
-  regardless of mix. (`bdh`'s `value` is always typed `double`.)
+  regardless of mix (1.5+ adds `value_time` for time-only fields). (`bdh`'s `value` is always typed `double`.)
 
 - **Excel-shorthand kwargs need xbbg 1.2.0+.** `Per="W"`,
   `Currency="EUR"`, `Days="W"`, `Fill="P"` map to canonical elements

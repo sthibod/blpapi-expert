@@ -21,7 +21,7 @@ import subprocess
 import sys
 
 BLPAPI_INDEX = "https://blpapi.bloomberg.com/repository/releases/python/simple/"
-MIN_PY = (3, 10)
+MIN_PY = (3, 11)
 
 
 def ok(msg):

@@ -204,13 +204,17 @@ from xbbg import blp
 # candidates. Cheapest way to confirm a field exists.
 info = blp.fieldInfo("PE_RATIO", backend="pandas")
 
-# Search by keyword. Field-search semantics vary by xbbg version,
-# the live probe on 1.1 returned 0 rows for "dividend yield" while
-# the schema shape is correct. If empty results surprise you,
-# try alternate phrasings or fall back to FieldSearch via raw blpapi.
-hits = blp.bflds("dividend yield", backend="pandas")
+# Search by keyword. bflds' first positional argument is a FIELD
+# NAME, so bflds("dividend yield") looks up a field literally called
+# that and returns 0 rows. Pass the phrase as search_spec= (verified
+# xbbg 1.8.1: 74 rows), or use fieldSearch.
+hits = blp.bflds(search_spec="dividend yield", backend="pandas")
 hits = blp.fieldSearch("dividend yield", backend="pandas")
 ```
+
+On xbbg 1.8+, `fieldInfo` and `bflds` results gain a fifth column,
+`id` (Bloomberg's field id, e.g. `PR005`). Select columns by name, not
+position.
 
 For raw blpapi work, the Bloomberg-authored example is `assets/examples/ApiFieldsExample.py`. The four request types (verified from `assets/schemas/schema_apiflds.txt`):
 

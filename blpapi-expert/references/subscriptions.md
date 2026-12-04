@@ -92,11 +92,35 @@ asyncio.run(main())
 - `all_fields=True`: expose every top-level scalar subscription
   field even if not in the explicit `fields` list.
 - `flush_threshold`, `stream_capacity`, `overflow_policy`: batching
-  / backpressure controls.
+  / backpressure controls. On xbbg 1.8+ a read combines up to 16
+  already-queued updates by default (was 1).
+
+**Rows are deltas, not full images (xbbg 1.4.12+).** A row carries
+only the fields that changed. In dict ticks a missing key means
+"unchanged" and a present `None` means Bloomberg cleared the value;
+Arrow batches add a binary `__xbbg_present` column marking which
+fields are present. Forward-fill per topic, or call `sub.latest()`
+for one current row per security: columns `topic`, `last_update`,
+`live`, `delayed`, then the fields. `latest()` returns a narwhals
+frame over a pyarrow Table even with `backend="pandas"`, so call
+`.to_pandas()` before pandas-only code.
+
+Every batch also carries unrequested columns: `timestamp` (UTC),
+`topic`, `MKTDATA_EVENT_TYPE` and `MKTDATA_EVENT_SUBTYPE`. The first
+row per security is the `SUMMARY`/`INITPAINT` image (verified xbbg
+1.8.1). In filtered mode (1.5+), rows that
+carry none of the requested fields are skipped.
+
+**Data loss ends the stream.** Bloomberg `DATALOSS` or a local queue
+overflow delivers what was already queued, then raises
+`BlpSubscriptionDataLossError` (its `topic` names the gap; `"*"` means
+session-wide). Catch it and resubscribe for a fresh image. Subscription
+rows identify securities by `topic`, not `ticker`/`security`.
 
 Subscription recovery is automatic per Bloomberg SDK ≥3.11.6, per-
 subscription availability transitions surface in `sub.topic_states`
-(`streams_active` boolean per topic).
+(per topic: `state`, e.g. `"streaming"`, plus `delayed` and
+`feed_topic` on xbbg 1.8.1).
 
 For dynamic add/remove mid-stream:
 

@@ -134,6 +134,10 @@ From a terminal on the same PC:
 claude mcp add --env BLP_MCP_DAILY_POINTS=50000 BLP_MCP_USAGE_FILE=C:\Users\you\blpapi-mcp\usage.json --transport stdio --scope user bloomberg -- "C:\Users\you\blpapi-mcp\venv\Scripts\python.exe" -m blpapi_mcp
 ```
 
+In PowerShell, call `claude.cmd` instead of `claude` if you see
+`error: unknown option '-m'`: the `claude.ps1` shim swallows the `--`
+separator.
+
 `--scope user` makes it available in every project on this PC. Check
 it with `claude mcp list`, or run `/mcp` inside a session.
 

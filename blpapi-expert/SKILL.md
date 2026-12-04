@@ -77,9 +77,12 @@ Using the tools well:
    "Daily budget" error means nothing was sent to Bloomberg; split or
    narrow the request. A "Terminal running" error means the user needs
    to start or log in to the Terminal.
-7. **Cite the source.** Label numbers as Bloomberg values with the
-   field mnemonic and as-of date or period, so the user can audit
-   them.
+7. **Cite the source and check units.** Label numbers as Bloomberg
+   values with the field mnemonic and as-of date or period, so the
+   user can audit them. Units differ by field: on a live run
+   `CUR_MKT_CAP` came back in raw currency units while
+   `CRNCY_ADJ_MKT_CAP` came back in millions. Don't mix fields in one
+   comparison without confirming their scale.
 8. **The data is for the user's own use.** Don't propose sending it to
    third parties, publishing it, or exposing the server over a network.
 

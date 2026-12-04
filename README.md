@@ -231,7 +231,9 @@ details.
   and a daily data-point budget shared across clients. SKILL.md gains
   a "Live tools" section on when to call the tools versus write code
   and how to use them; `tests.md` gains tool-use prompts. Offline
-  tests pass; live test on the Terminal pending. Bundle rebuilt.
+  tests pass, and a live smoke test passed on 2026-12-04 (Python
+  3.14.2, xbbg 1.8.1, blpapi 3.26.3.1): all 9 tools against a
+  logged-in Terminal. Bundle rebuilt.
 - **1.2.0 (2026-12-04)**: catch-up for xbbg 1.5 through 1.8.1, taken
   from the upstream changelog and then verified live on xbbg 1.8.1
   (preflight plus bdp, bds, bdh, bdib, bdtick, fieldInfo, bflds,

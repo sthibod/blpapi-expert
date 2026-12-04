@@ -96,7 +96,10 @@ For the older 0.x-style wide MultiIndex layout (one column per
 RangeIndex, `ticker` and `date` staying as columns) but was a no-op on
 1.1.x (byte-identical to `LONG`, verified). Pivoting the long result
 works on every version; run `assets/preflight.py` to confirm what
-`SEMI_LONG` does on yours.
+`SEMI_LONG` does on yours. On xbbg 1.5+, `SEMI_LONG` date and time
+field columns are typed (Date32, Time64, or UTC timestamps) rather than
+text. On 1.8+ the `ticker` column can be `security` instead (see the
+`key_column` note in SKILL.md).
 
 ```python
 from xbbg.services import Format

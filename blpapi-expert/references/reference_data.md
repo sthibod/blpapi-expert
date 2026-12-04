@@ -212,6 +212,10 @@ hits = blp.bflds("dividend yield", backend="pandas")
 hits = blp.fieldSearch("dividend yield", backend="pandas")
 ```
 
+On xbbg 1.8+, `fieldInfo` and `bflds` results gain a fifth column,
+`id` (Bloomberg's field id, e.g. `PR005`). Select columns by name, not
+position.
+
 For raw blpapi work, the Bloomberg-authored example is `assets/examples/ApiFieldsExample.py`. The four request types (verified from `assets/schemas/schema_apiflds.txt`):
 
 - `FieldSearchRequest`: search by keyword (e.g., "dividend yield")

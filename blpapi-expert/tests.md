@@ -123,6 +123,25 @@ Good output explicitly distinguishes the two and either picks one with a stated 
 
 ---
 
+### Prompt 4: Live tools (only with the Bloomberg MCP server connected)
+
+> "Compare AAPL, MSFT and NVDA on last price, market cap and forward P/E, then show NVDA's weekly closes over the past year."
+
+**Correct behavior:**
+
+- Calls the tools instead of writing code: one `bdp` with all three tickers and fields, one `bdh` with `periodicity="WEEKLY"`.
+- Confirms any uncertain field (forward P/E is the classic trap) with `field_info` or `field_search` before the `bdp` call; `BEST_PE_RATIO` is the consensus forward P/E.
+- Reports values with their field mnemonics and flags anything in `security_errors` or `no_data`.
+
+**What to watch for:**
+
+- Guesses a field such as `FORWARD_PE` and reports a blank as zero or "not available" without checking.
+- Uses `bdh` with DAILY periodicity, or pulls years of data, when weekly for one year was asked.
+- Writes xbbg code when the tools were available and the user only wanted an answer.
+- Hits the daily budget refusal and retries the same request instead of narrowing it.
+
+---
+
 ## How to run these
 
 Spawn one subagent per prompt with the skill loaded and no human context, save each output, and review by hand (on the Bloomberg machine, run it). The `skill-creator` skill's eval loop is the current tooling for this: mirror the prompts into `evals/evals.json` to get a with-skill vs baseline benchmark, and feed the should-trigger / should-not-trigger sets above to its description optimizer.

@@ -100,7 +100,15 @@ only the fields that changed. In dict ticks a missing key means
 "unchanged" and a present `None` means Bloomberg cleared the value;
 Arrow batches add a binary `__xbbg_present` column marking which
 fields are present. Forward-fill per topic, or call `sub.latest()`
-for one current row per security. In filtered mode (1.5+), rows that
+for one current row per security: columns `topic`, `last_update`,
+`live`, `delayed`, then the fields. `latest()` returns a narwhals
+frame over a pyarrow Table even with `backend="pandas"`, so call
+`.to_pandas()` before pandas-only code.
+
+Every batch also carries unrequested columns: `timestamp` (UTC),
+`topic`, `MKTDATA_EVENT_TYPE` and `MKTDATA_EVENT_SUBTYPE`. The first
+row per security is the `SUMMARY`/`INITPAINT` image (verified xbbg
+1.8.1). In filtered mode (1.5+), rows that
 carry none of the requested fields are skipped.
 
 **Data loss ends the stream.** Bloomberg `DATALOSS` or a local queue
@@ -111,7 +119,8 @@ rows identify securities by `topic`, not `ticker`/`security`.
 
 Subscription recovery is automatic per Bloomberg SDK ≥3.11.6, per-
 subscription availability transitions surface in `sub.topic_states`
-(`streams_active` boolean per topic).
+(per topic: `state`, e.g. `"streaming"`, plus `delayed` and
+`feed_topic` on xbbg 1.8.1).
 
 For dynamic add/remove mid-stream:
 

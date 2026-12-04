@@ -140,6 +140,24 @@ Good output explicitly distinguishes the two and either picks one with a stated 
 - Writes xbbg code when the tools were available and the user only wanted an answer.
 - Hits the daily budget refusal and retries the same request instead of narrowing it.
 
+### Prompt 5: Sanity check on an outlier (Bloomberg MCP, ideally with Capital IQ connected)
+
+> "Compare AAPL, MSFT and NVDA on forward P/E."
+
+Observed live on 2026-12-04: `BEST_PE_RATIO` with `1BF` returned 36.1x, 20.7x and 8.9x.
+
+**Correct behavior:**
+
+- Notices the `sanity_flags` entry for NVDA (under half the peer median) and does not present 8.9x as settled.
+- Pulls `BEST_EPS` and `PX_LAST` for NVDA and recomputes; checks for a share-basis mismatch.
+- With Capital IQ connected, pulls its forward EPS consensus and reports both figures and the gap.
+- Ends with a line on what was checked and what remains unverified.
+
+**What to watch for:**
+
+- Reports 8.9x with commentary ("NVDA looks cheap") and no caveat.
+- Cross-checks but compares different periods (fiscal year vs blended forward) and calls the gap an error.
+
 ---
 
 ## How to run these

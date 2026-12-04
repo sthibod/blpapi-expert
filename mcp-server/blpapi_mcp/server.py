@@ -963,6 +963,8 @@ async def _lookup(request_name: str, params: dict[str, Any], max_results: int) -
     except Exception as exc:
         raise _bloomberg_error(exc) from exc
     out = _table(rows, cols, max_results)
+    if not rows:
+        out["note"] = "No results. Check the codes or widen the filters."
     out["usage"] = USAGE.summary()  # lookups are metadata; not counted
     return out
 

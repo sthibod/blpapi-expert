@@ -32,12 +32,6 @@ cleanly:
 `blpapi` can connect to non-Desktop sessions with other `SessionOptions`,
 but everything here assumes Desktop; verify before extrapolating.
 
-## Live tools (Bloomberg MCP server)
-
-If `bdp` / `bdh` / `bds` / `intraday_*` / `field_*` / `security_lookup`
-tools are available, call them for answers wanted now; write code for
-repeatable or large work. Read `references/mcp_tools.md` first.
-
 ## Environment / setup
 
 **One-command setup and validation.** On the machine that will run the
@@ -431,7 +425,7 @@ question hits one of these triggers:
 | EQS screens, PORT portfolios, BQL, ASKBB | `references/screens_portfolio_bql.md` |
 | Request element / enum / datatype uncertain | `assets/schemas/schema_<service>.txt` |
 | Reference-data field or override *name* existence uncertain | runtime `//blp/apiflds` (`bflds` / `fieldInfo` / `fieldSearch`); the static dumps don't list field names |
-| Calling the live Bloomberg MCP tools | `references/mcp_tools.md` |
+| Live Bloomberg MCP tools (`bdp`, `bdh`, `field_search`, ...) are available: call them for answers wanted now, write code for repeatable or large work | `references/mcp_tools.md` (read before the first tool call) |
 | Installed versions, live shapes, or alias support in doubt | run `assets/preflight.py` |
 | None of the above resolves it | `references/developer_guide.md` (grep, don't read end-to-end) |
 

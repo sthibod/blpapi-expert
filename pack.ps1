@@ -28,6 +28,17 @@ if (-not (Test-Path $src)) {
     throw "Source folder not found: $src"
 }
 
+# claude.ai rejects a skill whose SKILL.md description is over 1024
+# characters. Fail here instead of at upload time.
+$skillMd = Get-Content -Raw -Encoding UTF8 (Join-Path $src "SKILL.md")
+if ($skillMd -notmatch "(?m)^description:\s*'(.*)'\s*$") {
+    throw "SKILL.md: no single-quoted description line found in the frontmatter."
+}
+$descLen = $Matches[1].Replace("''", "'").Length
+if ($descLen -gt 1024) {
+    throw "SKILL.md description is $descLen characters; claude.ai allows at most 1024."
+}
+
 # Force OneDrive materialization on the source tree so we don't zip
 # cloud placeholders. attrib -P +U is the OneDrive "always keep on this
 # device" flag, equivalent to right-click "Always keep on this device".

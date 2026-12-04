@@ -501,8 +501,11 @@ async def security_lookup(
         raise
     except Exception as exc:
         raise _bloomberg_error(exc) from exc
-    rows = _records(df)
-    out = _table(rows, list(df.columns), max_results)
+    if "path" in df.columns:  # xbbg 1.8 returns blkp as a flattened tree
+        rows, cols = _pivot_tree(df, r"\[(\d+)\]\.([^\[\]]+)$")
+    else:
+        rows, cols = _records(df), list(df.columns)
+    out = _table(rows, cols, max_results)
     out["usage"] = USAGE.summary()
     return out
 

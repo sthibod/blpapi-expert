@@ -2,7 +2,8 @@
 
 If tools named `bdp`, `bdh`, `bds`, `intraday_bars`, `intraday_ticks`,
 `field_search`, `field_info`, `security_lookup`, `run_screen`,
-`portfolio_holdings` and `usage` are
+`portfolio_holdings`, `option_surface`, `curve_lookup`, `govt_lookup`,
+`comp_table` and `usage` are
 available (from the `blpapi-mcp` server in this repo's `mcp-server/`),
 you can pull Bloomberg data directly instead of writing code.
 
@@ -67,6 +68,39 @@ Using the tools well:
   The ID is the PRTU ID (`U12345678-46`), not the display name; ask
   the user for it. `field` picks positions, weights, or the fuller
   `PORTFOLIO_DATA` (market value, cost). `as_of` backdates.
+
+## Option surface, curves and comp tables
+
+- `option_surface(underlying)` returns listed contracts within
+  `max_days` and `moneyness_band` of spot, one row each, with
+  `ivol_pct` (Bloomberg's number: 32.5 means 32.5%) and
+  `ivol_decimal` (0.325). Use `ivol_decimal` in any pricing formula
+  and `ivol_pct` when quoting vol to the user; never mix them. The
+  default `side="otm"` gives calls above spot and puts below. These
+  are raw listed quotes, so expect gaps (`contracts_without_ivol`)
+  and bid/ask noise in the wings; it is not Bloomberg's fitted OVDV
+  surface. Read `notes`: it reports dropped contracts, SPX/SPXW style
+  duplicates merged into one row, and warns if the feed looks like
+  decimals. For the skew at one expiry, filter
+  the rows by `expiry`; for term structure, take the strike nearest
+  `moneyness` 1.0 at each expiry.
+- `curve_lookup(country=..., currency=..., curve_type=...)` finds
+  yield-curve IDs (`YCGT0025 Index` style); `curve_type` takes
+  Bloomberg's values (`GOVT`, `IRS`). Then pull the curve with
+  `bds(<curve>, "CURVE_TENOR_RATES")` (tenor, bid/mid/ask yield) or
+  its constituents with `bds(<curve>, "CURVE_MEMBERS")`.
+  `govt_lookup("T")` finds government bonds by issuer ticker (`T`,
+  `DBR`, `UKT`, `JGB`); pass each `parseky` to `bdp` exactly as
+  returned (Bunds come back with a ` Corp` key, not ` Govt`).
+- `comp_table(tickers=[...])` or `comp_table(peers_of="NVDA US
+  Equity")` builds a valuation table in one call: price, market cap
+  and EV (both in millions), trailing and forward P/E, EV/EBITDA,
+  P/S, P/B, dividend yield, a median row and `sanity_flags`. With
+  `peers_of`, the peer set is Bloomberg's `BLOOMBERG_PEERS` list in
+  Bloomberg's order; say so, and offer to swap names, because that
+  list is broad (it can mix suppliers, customers and megacaps). Pass
+  `currency="USD"` when the set spans currencies. Use this instead of
+  hand-building the same `bdp` call.
 
 ## Sanity checks before reporting numbers
 

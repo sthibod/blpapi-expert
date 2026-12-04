@@ -15,6 +15,10 @@ the Terminal on your PC. It wraps `xbbg` and exposes these tools:
 | `security_lookup` | Security finder | Find a ticker and yellow key by name |
 | `run_screen` | EQS <GO> | Run a saved equity screen, today or point-in-time |
 | `portfolio_holdings` | PORT / PRTU | Positions, weights or cost data for a portfolio |
+| `option_surface` | OMON / OVDV inputs | Listed option chain with implied vols, filtered by expiry and moneyness |
+| `curve_lookup` | CRVF <GO> | Find yield-curve IDs by country, currency or type |
+| `govt_lookup` | Govt security finder | Find government bonds by issuer ticker |
+| `comp_table` | RV <GO> | Peer valuation table with medians and sanity flags |
 | `usage` | (none) | Today's data usage against the daily budget |
 
 The `blpapi-expert` skill in this repo teaches Claude how to use these
@@ -68,8 +72,11 @@ How the daily budget works:
   today, since Bloomberg limits those as well.
 - `field_search`, `field_info` and `security_lookup` return metadata,
   not market data, so they are not counted.
-- `run_screen` and `portfolio_holdings` count one point per value
-  returned.
+- `run_screen`, `portfolio_holdings`, `option_surface` and
+  `comp_table` count one point per value returned. An option surface
+  counts the chain pull as one point (it is a list of tickers, not
+  prices) plus each value for the contracts it prices. `curve_lookup`
+  and `govt_lookup` are metadata and are not counted.
 
 ## Install (Windows, on the Terminal PC)
 
@@ -167,6 +174,9 @@ connector is in the same chat, to cross-check it there.
 
 ## Try it
 
+- "Build a comp table for NVDA against its Bloomberg peers, in USD."
+- "Show the NVDA implied vol skew for the nearest monthly expiry."
+- "Find the US Treasury actives curve and show its tenor rates."
 - "Run my EQS screen 'US Profitable Micro and Small Caps' and compare the 10 largest on EV/EBITDA."
 - "Show the positions in portfolio U12345678-46 and their weights."
 

@@ -32,17 +32,11 @@ cleanly:
 `blpapi` can connect to non-Desktop sessions with other `SessionOptions`,
 but everything here assumes Desktop; verify before extrapolating.
 
-## Live tools: the local Bloomberg MCP server
+## Live tools (Bloomberg MCP server)
 
-If tools named `bdp`, `bdh`, `bds`, `intraday_bars`, `intraday_ticks`,
-`field_search`, `field_info`, `security_lookup` and `usage` are
-available, call them for answers the user wants now (snapshots,
-comparisons, short histories, index members, "what's the field for
-X"). Write code instead for repeatable or large work: pipelines,
-scheduled jobs, backtests, anything over the per-call caps or that
-must be saved to a file. **Read `references/mcp_tools.md` before the
-first tool call**: it covers verifying fields first, overrides,
-the daily budget, output shapes, error handling and units.
+If `bdp` / `bdh` / `bds` / `intraday_*` / `field_*` / `security_lookup`
+tools are available, call them for answers wanted now; write code for
+repeatable or large work. Read `references/mcp_tools.md` first.
 
 ## Environment / setup
 

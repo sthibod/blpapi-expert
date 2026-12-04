@@ -825,6 +825,17 @@ async def option_surface(
         return True
 
     selected = [p for p in parsed if keep(p)]
+    # Indexes list the same expiry/strike under two roots (SPX and SPXW). Keep
+    # one per contract, preferring the underlying's own root, so max_contracts
+    # buys distinct strikes.
+    own_root = und.rsplit(" ", 1)[0]
+    unique: dict[tuple, dict] = {}
+    for p in selected:
+        k = (p["expiry"], p["put_call"], p["strike"])
+        if k not in unique or p["ticker"].startswith(own_root + " "):
+            unique[k] = p
+    duplicates = len(selected) - len(unique)
+    selected = list(unique.values())
     dropped = 0
     if len(selected) > max_contracts:
         selected.sort(key=lambda p: (abs(p["strike"] - spot), p["expiry"]))
@@ -834,7 +845,7 @@ async def option_surface(
         raise ToolError(f"No contracts for {und} within {max_days} days and +/-"
                         f"{moneyness_band:.0%} of spot {spot:g}. Widen max_days or moneyness_band.")
 
-    _guard(lambda: USAGE.check(len(raw) + len(selected) * 4))
+    _guard(lambda: USAGE.check(len(selected) * 4))
     try:
         quotes, q_err = await _bdp_wide(
             [p["ticker"] for p in selected],
@@ -874,6 +885,9 @@ async def option_surface(
     notes = []
     if dropped:
         notes.append(f"{dropped} contracts furthest from the money were left out (max_contracts).")
+    if duplicates:
+        notes.append(f"{duplicates} contracts listed under a second root (e.g. SPXW alongside SPX) "
+                     f"were merged into one row per expiry and strike.")
     if len(raw) != len(parsed):
         notes.append(f"{len(raw) - len(parsed)} chain tickers had an unrecognized format and were skipped.")
     if priced and median(priced) < 3:
@@ -883,17 +897,74 @@ async def option_surface(
         out["security_errors"] = q_err[:10]
     if notes:
         out["notes"] = notes
-    points = 1 + len(raw) + sum(1 for q in quotes for v in q.values() if v is not None) - len(quotes)
+    # The chain is a list of tickers (identifiers, not prices): it counts as one
+    # point, like the lookups. Each value pulled for a priced contract counts.
+    points = 2 + sum(1 for q in quotes for v in q.values() if v is not None) - len(quotes)
     out["usage"] = USAGE.record(points, [und])
     return out
 
 
-def _lookup_table(df, max_results: int) -> dict:
-    if "path" in df.columns:  # flattened element tree
-        rows, cols = _pivot_tree(df, r"\[(\d+)\]\.([^\[\]]+)$")
-    else:
-        rows, cols = _records(df), list(df.columns)
-    return _table(rows, cols, max_results)
+def _instruments_list(request_name: str, params: dict[str, Any]) -> tuple[list[dict], list[str]]:
+    """Raw //blp/instruments list request -> (one dict per result, columns).
+
+    xbbg 1.8.1's bcurves / bgovts return empty frames against a live
+    Terminal, so these go straight to blpapi."""
+    import blpapi
+
+    opts = blpapi.SessionOptions()
+    opts.setServerHost("localhost")
+    opts.setServerPort(8194)
+    session = blpapi.Session(opts)
+    if not session.start():
+        raise RuntimeError("Session not started on localhost:8194")
+    rows: list[dict] = []
+    cols: list[str] = []
+    try:
+        if not session.openService("//blp/instruments"):
+            raise RuntimeError("Failed to open //blp/instruments")
+        req = session.getService("//blp/instruments").createRequest(request_name)
+        for name, value in params.items():
+            req.set(name, value)
+        session.sendRequest(req)
+        while True:
+            ev = session.nextEvent(10000)
+            if ev.eventType() == blpapi.Event.TIMEOUT:
+                raise RuntimeError("Timed out waiting for the instruments service")
+            for msg in ev:
+                if str(msg.messageType()) == "ErrorResponse":
+                    desc = (msg.getElementAsString("description")
+                            if msg.hasElement("description") else str(msg))
+                    raise RuntimeError(desc)
+                if not msg.hasElement("results"):
+                    continue
+                for res in msg.getElement("results").values():
+                    row: dict = {}
+                    for el in res.elements():
+                        vals = [el.getValueAsString(i) for i in range(el.numValues())]
+                        row[str(el.name())] = ", ".join(vals) if vals else None
+                    for c in row:
+                        if c not in cols:
+                            cols.append(c)
+                    rows.append(row)
+            if ev.eventType() == blpapi.Event.RESPONSE:
+                break
+    finally:
+        session.stop()
+    return rows, cols
+
+
+async def _lookup(request_name: str, params: dict[str, Any], max_results: int) -> dict:
+    import asyncio
+    try:
+        rows, cols = await asyncio.to_thread(
+            _instruments_list, request_name, {**params, "maxResults": max_results})
+    except ToolError:
+        raise
+    except Exception as exc:
+        raise _bloomberg_error(exc) from exc
+    out = _table(rows, cols, max_results)
+    out["usage"] = USAGE.summary()  # lookups are metadata; not counted
+    return out
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -906,37 +977,34 @@ async def curve_lookup(
 ) -> dict:
     """Find Bloomberg yield curves (//blp/instruments curve list, like CRVF <GO>).
 
-    Returns curve IDs (e.g. "YCGT0025 Index") with descriptions. To get
-    the points on a curve, pass its ID to bds with field CURVE_TENOR_RATES,
-    or price its members with bdp.
+    Returns curve IDs (e.g. "YCGT0025 Index") with description, country,
+    currency, type and publisher. To get the points on a curve, pass its
+    ID to bds with field CURVE_TENOR_RATES, or price its members with bdp.
 
     Args:
         country: Two-letter code ("US", "GB", "DE").
         currency: Three-letter code ("USD", "EUR").
-        curve_type: e.g. "GOVT", "CORP", "SWAP" (Bloomberg's own values;
-            omit it if a value is rejected and filter the results instead).
-        curve_id: Look up one curve ("YCGT0025 Index").
+        curve_type: Bloomberg's own values, e.g. "GOVT" or "IRS" (swaps).
+            Omit it if a value is rejected and filter the results instead.
+        curve_id: Bloomberg's short curve id ("I25" for YCGT0025).
         max_results: 1 to 100.
     """
     if not any([country, currency, curve_type, curve_id]):
         raise ToolError("Give at least one of country, currency, curve_type or curve_id.")
     max_results = max(1, min(int(max_results), 100))
-    kwargs = {k: v.strip() for k, v in {"country": country, "currency": currency,
-              "curve_type": curve_type, "curveid": curve_id}.items() if v and v.strip()}
-    try:
-        df = await _blp().abcurves(backend="pandas", **kwargs)
-    except ToolError:
-        raise
-    except Exception as exc:
-        raise _bloomberg_error(exc) from exc
-    out = _lookup_table(df, max_results)
-    out["usage"] = USAGE.summary()  # lookups are metadata; not counted
-    return out
+    given = {"countryCode": country, "currencyCode": currency, "type": curve_type,
+             "curveid": curve_id}
+    params = {k: v.strip().upper() for k, v in given.items() if v and v.strip()}
+    return await _lookup("curveListRequest", params, max_results)
 
 
 @mcp.tool(annotations=READ_ONLY)
 async def govt_lookup(query: str, partial_match: bool = True, max_results: int = 25) -> dict:
     """Find government bonds by issuer ticker or name (//blp/instruments govt list).
+
+    Returns parseky (the identifier to pass to bdp), name and ticker.
+    Some sovereigns come back with a Corp yellow key (Bunds, for
+    example); use the parseky as returned.
 
     Args:
         query: Issuer ticker or partial name ("T" for US Treasuries, "DBR"
@@ -948,15 +1016,8 @@ async def govt_lookup(query: str, partial_match: bool = True, max_results: int =
     if not q:
         raise ToolError("query is required.")
     max_results = max(1, min(int(max_results), 100))
-    try:
-        df = await _blp().abgovts(q, partial_match=partial_match, backend="pandas")
-    except ToolError:
-        raise
-    except Exception as exc:
-        raise _bloomberg_error(exc) from exc
-    out = _lookup_table(df, max_results)
-    out["usage"] = USAGE.summary()
-    return out
+    return await _lookup("govtListRequest", {"query": q, "partialMatch": partial_match},
+                         max_results)
 
 
 COMP_FIELDS = ["NAME", "CRNCY", "PX_LAST", "CUR_MKT_CAP", "CURR_ENTP_VAL", "PE_RATIO",
@@ -1045,8 +1106,11 @@ async def comp_table(
     numeric = [f for f in fields if any(isinstance(r.get(f), (int, float)) for r in rows)
                and f not in ("PX_LAST", "BEST_EPS")]
     med = {"security": "MEDIAN"}
+    mixed = len(currencies) > 1 and not currency
     for f in numeric:
         vals = [r[f] for r in rows if isinstance(r.get(f), (int, float))]
+        if mixed and f in ("CUR_MKT_CAP", "CURR_ENTP_VAL"):
+            vals = []  # a median across currencies would mean nothing
         med[f] = round(median(vals), 4) if vals else None
     out = _table(rows + [med], ["security", *fields], LIMITS.max_rows)
     out["row_count"] = len(rows)

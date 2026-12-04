@@ -73,9 +73,10 @@ How the daily budget works:
 - `field_search`, `field_info` and `security_lookup` return metadata,
   not market data, so they are not counted.
 - `run_screen`, `portfolio_holdings`, `option_surface` and
-  `comp_table` count one point per value returned (an option surface
-  also counts each ticker in the chain). `curve_lookup` and
-  `govt_lookup` are metadata and are not counted.
+  `comp_table` count one point per value returned. An option surface
+  counts the chain pull as one point (it is a list of tickers, not
+  prices) plus each value for the contracts it prices. `curve_lookup`
+  and `govt_lookup` are metadata and are not counted.
 
 ## Install (Windows, on the Terminal PC)
 

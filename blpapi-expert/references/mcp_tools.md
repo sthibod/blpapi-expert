@@ -79,17 +79,19 @@ Using the tools well:
   default `side="otm"` gives calls above spot and puts below. These
   are raw listed quotes, so expect gaps (`contracts_without_ivol`)
   and bid/ask noise in the wings; it is not Bloomberg's fitted OVDV
-  surface. Read `notes`: it reports dropped contracts and warns if
-  the feed looks like decimals. For the skew at one expiry, filter
+  surface. Read `notes`: it reports dropped contracts, SPX/SPXW style
+  duplicates merged into one row, and warns if the feed looks like
+  decimals. For the skew at one expiry, filter
   the rows by `expiry`; for term structure, take the strike nearest
   `moneyness` 1.0 at each expiry.
 - `curve_lookup(country=..., currency=..., curve_type=...)` finds
-  yield-curve IDs (`YCGT0025 Index` style). Then pull the curve with
-  `bds(<curve id>, "CURVE_TENOR_RATES")` or its constituents with
-  `bds(<curve id>, "CURVE_MEMBERS")`. `govt_lookup("T")` finds
-  government bonds by issuer ticker (`T`, `DBR`, `UKT`, `JGB`); pass
-  the results to `bdp` with the ` Govt` yellow key for yields and
-  prices.
+  yield-curve IDs (`YCGT0025 Index` style); `curve_type` takes
+  Bloomberg's values (`GOVT`, `IRS`). Then pull the curve with
+  `bds(<curve>, "CURVE_TENOR_RATES")` (tenor, bid/mid/ask yield) or
+  its constituents with `bds(<curve>, "CURVE_MEMBERS")`.
+  `govt_lookup("T")` finds government bonds by issuer ticker (`T`,
+  `DBR`, `UKT`, `JGB`); pass each `parseky` to `bdp` exactly as
+  returned (Bunds come back with a ` Corp` key, not ` Govt`).
 - `comp_table(tickers=[...])` or `comp_table(peers_of="NVDA US
   Equity")` builds a valuation table in one call: price, market cap
   and EV (both in millions), trailing and forward P/E, EV/EBITDA,

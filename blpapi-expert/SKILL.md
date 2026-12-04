@@ -2,7 +2,7 @@
 name: blpapi-expert
 description: 'Bloomberg API (blpapi) and xbbg expertise. Use this skill ANY time the user mentions Bloomberg, blpapi, xbbg, BDP/BDH/BDS, Bloomberg fields, FLDS, the Bloomberg Terminal as a data source, or uses Bloomberg-style tickers like "AAPL US Equity", "SPX Index", "EURUSD Curncy", "CL1 Comdty". Also trigger on yellow keys (Equity, Comdty, Curncy, Index, Govt, Corp, Mtge, Pfd), overrides (currency hedging, fundamental periods, pricing source, split/dividend adjustment), reference data, historical data, intraday bars, intraday ticks, real-time market data subscriptions, vol surfaces, OVDV, option chains sourced from Bloomberg, security lookup, and any Element-tree response parsing. Without this skill, Claude hallucinates field names, override names, request shapes, and Element parsing patterns: load it whenever Bloomberg is even plausibly the data source, not only when the user says the word "blpapi". Also load it before calling the local Bloomberg MCP tools (bdp, bdh, bds, run_screen, etc.).'
 metadata:
-  version: "1.4.1"
+  version: "1.5.0"
   last-reviewed: "2026-12-04"
 ---
 
@@ -425,7 +425,7 @@ question hits one of these triggers:
 | EQS screens, PORT portfolios, BQL, ASKBB | `references/screens_portfolio_bql.md` |
 | Request element / enum / datatype uncertain | `assets/schemas/schema_<service>.txt` |
 | Reference-data field or override *name* existence uncertain | runtime `//blp/apiflds` (`bflds` / `fieldInfo` / `fieldSearch`); the static dumps don't list field names |
-| Live Bloomberg MCP tools (`bdp`, `bdh`, `run_screen`, `portfolio_holdings`, ...) are available: call them for answers wanted now, write code for repeatable or large work. Sanity-check ratios and estimates (flags, recompute, Capital IQ cross-check) before reporting | `references/mcp_tools.md` (read before the first tool call) |
+| Live Bloomberg MCP tools (`bdp`, `bdh`, `run_screen`, `comp_table`, `option_surface`, ...) are available: call them for answers wanted now, write code for repeatable or large work. Sanity-check ratios and estimates (flags, recompute, Capital IQ cross-check) before reporting | `references/mcp_tools.md` (read before the first tool call) |
 | Installed versions, live shapes, or alias support in doubt | run `assets/preflight.py` |
 | None of the above resolves it | `references/developer_guide.md` (grep, don't read end-to-end) |
 

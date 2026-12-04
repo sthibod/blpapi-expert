@@ -52,6 +52,11 @@ async def main() -> int:
     calls.append(("bdp", {"tickers": ["AAPL US Equity", "MSFT US Equity", "NVDA US Equity"],
                           "fields": ["BEST_PE_RATIO", "BEST_EPS", "PX_LAST"],
                           "overrides": {"BEST_FPERIOD_OVERRIDE": "1BF"}}))
+    calls.append(("comp_table", {"peers_of": "NVDA US Equity", "max_peers": 5, "currency": "USD"}))
+    calls.append(("option_surface", {"underlying": "NVDA US Equity", "max_days": 45,
+                                     "moneyness_band": 0.1, "max_contracts": 40}))
+    calls.append(("curve_lookup", {"country": "US", "currency": "USD", "max_results": 5}))
+    calls.append(("govt_lookup", {"query": "T", "max_results": 5}))
     calls.append(("usage", {}))
     failures = 0
     async with Client(mcp) as client:

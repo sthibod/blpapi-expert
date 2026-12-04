@@ -97,7 +97,8 @@ def test_lists_all_tools(srv):
             return {t.name for t in (await c.list_tools()).tools}
     assert asyncio.run(run()) == {"bdp", "bdh", "bds", "intraday_bars", "intraday_ticks",
                                   "field_search", "field_info", "security_lookup", "usage",
-                                  "run_screen", "portfolio_holdings"}
+                                  "run_screen", "portfolio_holdings", "option_surface",
+                                  "curve_lookup", "govt_lookup", "comp_table"}
 
 
 def test_bdp_wide_and_errors(srv):
@@ -278,3 +279,105 @@ def test_security_lookup_pivots_tree(srv):
     out = payload(call(srv, "security_lookup", {"query": "Apple"}))
     assert out["columns"] == ["security", "description"]
     assert out["rows"][0] == ["AAPL US<equity>", "Apple Inc (U.S.)"]
+
+
+# --- option surface, curve / govt lookup, comp table ------------------------
+
+def _install_options(srv, spot=100.0, iv=32.5):
+    from datetime import timedelta
+    near = (date.today() + timedelta(days=30)).strftime("%m/%d/%y")
+    far = (date.today() + timedelta(days=400)).strftime("%m/%d/%y")
+    chain = [f"XYZ US {near} C{k} Equity" for k in (90, 100, 110, 150)]
+    chain += [f"XYZ US {near} P{k} Equity" for k in (90, 100, 110)]
+    chain += [f"XYZ US {far} C100 Equity", "garbage"]
+
+    async def abds(ticker, fld, **kw):
+        srv._BLP.calls.append(("bds", ticker, fld, kw))
+        return pd.DataFrame({"security": [ticker] * len(chain), "field": [fld] * len(chain),
+                             "Security Description": chain})
+
+    async def abdp(tickers, flds, **kw):
+        srv._BLP.calls.append(("bdp", tickers, flds, kw))
+        rows = []
+        for t in tickers:
+            for f in flds:
+                if f == "PX_LAST":
+                    rows.append({"security": t, "field": f, "value_f64": spot, "value_str": None})
+                elif f == "IVOL_MID" and "P90" not in t:
+                    rows.append({"security": t, "field": f, "value_f64": iv, "value_str": None})
+        return pd.DataFrame(rows, columns=["security", "field", "value_f64", "value_str"])
+    srv._BLP.abds, srv._BLP.abdp = abds, abdp
+
+
+def test_option_surface_filters_and_units(srv):
+    _install_options(srv)
+    out = payload(call(srv, "option_surface", {"underlying": "XYZ US Equity"}))
+    got = {(r[3], r[4]) for r in out["rows"]}
+    # otm: calls at/above spot, puts below; C150 is outside the 20% band; far expiry dropped
+    assert got == {("C", 100.0), ("C", 110.0), ("P", 90.0)}
+    cols = out["columns"]
+    c110 = dict(zip(cols, next(r for r in out["rows"] if r[4] == 110.0)))
+    assert c110["ivol_pct"] == 32.5 and c110["ivol_decimal"] == 0.325 and c110["moneyness"] == 1.1
+    assert out["contracts_without_ivol"] == 1 and out["chain_size"] == 9
+    assert any("unrecognized format" in n for n in out["notes"])
+    assert "percent" in out["units"]
+
+
+def test_option_surface_flags_decimal_feed(srv):
+    _install_options(srv, iv=0.31)
+    out = payload(call(srv, "option_surface", {"underlying": "XYZ US Equity", "side": "both"}))
+    assert any("decimals" in n for n in out["notes"])
+
+
+def test_curve_and_govt_lookup(srv):
+    async def abcurves(**kw):
+        srv._BLP.calls.append(("bcurves", kw))
+        return _tree([("results[0].curve", "YCGT0025 Index"),
+                      ("results[0].description", "US Treasury Actives Curve")])
+    async def abgovts(query, **kw):
+        srv._BLP.calls.append(("bgovts", query, kw))
+        return pd.DataFrame({"parseky": ["T 4 11/15/35 Govt"], "name": ["US TREASURY N/B"]})
+    srv._BLP.abcurves, srv._BLP.abgovts = abcurves, abgovts
+    out = payload(call(srv, "curve_lookup", {"country": "US", "curve_type": "GOVT"}))
+    assert out["rows"] == [["YCGT0025 Index", "US Treasury Actives Curve"]]
+    assert srv._BLP.calls[-1][1] == {"backend": "pandas", "country": "US", "curve_type": "GOVT"}
+    out = payload(call(srv, "govt_lookup", {"query": "T"}))
+    assert out["columns"] == ["parseky", "name"]
+    assert call(srv, "curve_lookup", {}).is_error
+
+
+def test_comp_table_peers_units_and_flags(srv):
+    data = {"AAA US Equity": {"NAME": "AAA", "CRNCY": "USD", "PX_LAST": 10.0, "CUR_MKT_CAP": 5e9,
+                              "CURR_ENTP_VAL": 6000.0, "BEST_PE_RATIO": 30.0},
+            "BBB US Equity": {"NAME": "BBB", "CRNCY": "USD", "PX_LAST": 20.0, "CUR_MKT_CAP": 2e9,
+                              "CURR_ENTP_VAL": 2500.0, "BEST_PE_RATIO": 20.0},
+            "CCC LN Equity": {"NAME": "CCC", "CRNCY": "GBp", "PX_LAST": 300.0, "CUR_MKT_CAP": 1e9,
+                              "CURR_ENTP_VAL": 1100.0, "BEST_PE_RATIO": 8.0}}
+
+    async def abds(ticker, fld, **kw):
+        assert fld == "BLOOMBERG_PEERS"
+        return pd.DataFrame({"security": [ticker] * 3, "field": [fld] * 3,
+                             "Peer Ticker": ["BBB US", "CCC LN", "DDD US"]})
+
+    async def abdp(tickers, flds, **kw):
+        srv._BLP.calls.append(("bdp", tickers, flds, kw))
+        rows = []
+        for t in tickers:
+            for f, v in data.get(t, {}).items():
+                num = isinstance(v, float)
+                rows.append({"security": t, "field": f, "value_f64": v if num else None,
+                             "value_str": None if num else v})
+        return pd.DataFrame(rows, columns=["security", "field", "value_f64", "value_str"])
+    srv._BLP.abds, srv._BLP.abdp = abds, abdp
+
+    out = payload(call(srv, "comp_table", {"peers_of": "AAA US Equity", "max_peers": 2}))
+    cols = out["columns"]
+    first = dict(zip(cols, out["rows"][0]))
+    assert first["security"] == "AAA US Equity" and first["CUR_MKT_CAP"] == 5000.0
+    assert out["rows"][-1][0] == "MEDIAN"
+    assert dict(zip(cols, out["rows"][-1]))["BEST_PE_RATIO"] == 20.0
+    assert out["row_count"] == 3 and out["peer_source"]["peers_used"] == 2
+    flags = "\n".join(out["sanity_flags"])
+    assert "CCC LN Equity BEST_PE_RATIO" in flags and "Mixed currencies" in flags
+    assert "raw units and others in millions" not in flags
+    assert srv._BLP.calls[-1][3]["BEST_FPERIOD_OVERRIDE"] == "1BF"

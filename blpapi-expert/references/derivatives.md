@@ -2,6 +2,10 @@
 
 Scope: listed equity / index options on US exchanges. Vol surface construction from chain data. The most hallucination-prone area of Bloomberg use because option-specific fields don't surface in everyday workflows.
 
+> With the Bloomberg MCP server connected, `option_surface` does the
+> chain pull, filtering and IV fetch described below in one call and
+> returns vol in both percent and decimal. See `references/mcp_tools.md`.
+
 ## Listed options vs surface vs OTC
 
 Three distinct things, often conflated:

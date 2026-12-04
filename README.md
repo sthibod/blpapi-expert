@@ -68,6 +68,15 @@ on Windows. The skill loads on next session start.
 (Note: `%USERPROFILE%\.claude`, not `%APPDATA%\Claude` -- the latter is
 Claude Desktop's directory, where Claude Code does not look.)
 
+### Live tools (optional): local Bloomberg MCP server
+
+`mcp-server/` holds a small MCP server that lets Claude Desktop or
+Claude Code on the Terminal PC call Bloomberg directly (`bdp`, `bdh`,
+`bds`, intraday bars and ticks, field search, security lookup), with
+per-call caps and a daily usage budget. It runs locally over stdio
+only. The skill tells Claude when to call those tools and when to
+write code instead. Setup and registration: `mcp-server/README.md`.
+
 ## Prerequisites
 
 To actually run code generated under this skill, you need:
@@ -169,6 +178,7 @@ Last checked against PyPI on 2026-12-04: xbbg 1.8.1 (released
 ├── LICENSE                         # MIT
 ├── pack.ps1                        # PowerShell, repackage the .skill bundle
 ├── blpapi-expert/                  # the skill source, folder version
+├── mcp-server/                     # optional local MCP server (live tools)
 └── blpapi-expert.skill             # built bundle, drop into Claude.ai
 ```
 
@@ -214,6 +224,14 @@ details.
 
 ## Changelog
 
+- **1.3.0 (2026-12-04)**: added `mcp-server/`, a local stdio MCP
+  server (`blpapi-mcp` 0.1.0) wrapping xbbg 1.8.1 with `bdp`, `bdh`,
+  `bds`, `intraday_bars`, `intraday_ticks`, `field_search`,
+  `field_info`, `security_lookup` and `usage` tools, per-call caps,
+  and a daily data-point budget shared across clients. SKILL.md gains
+  a "Live tools" section on when to call the tools versus write code
+  and how to use them; `tests.md` gains tool-use prompts. Offline
+  tests pass; live test on the Terminal pending. Bundle rebuilt.
 - **1.2.0 (2026-12-04)**: catch-up for xbbg 1.5 through 1.8.1, taken
   from the upstream changelog and then verified live on xbbg 1.8.1
   (preflight plus bdp, bds, bdh, bdib, bdtick, fieldInfo, bflds,

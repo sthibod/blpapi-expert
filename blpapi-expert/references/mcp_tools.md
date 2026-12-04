@@ -1,7 +1,8 @@
 # Live tools: the local Bloomberg MCP server
 
 If tools named `bdp`, `bdh`, `bds`, `intraday_bars`, `intraday_ticks`,
-`field_search`, `field_info`, `security_lookup` and `usage` are
+`field_search`, `field_info`, `security_lookup`, `run_screen`,
+`portfolio_holdings` and `usage` are
 available (from the `blpapi-mcp` server in this repo's `mcp-server/`),
 you can pull Bloomberg data directly instead of writing code.
 
@@ -51,6 +52,58 @@ Using the tools well:
    comparison without confirming their scale.
 8. **The data is for the user's own use.** Don't propose sending it to
    third parties, publishing it, or exposing the server over a network.
+
+## Screens and portfolios
+
+- `run_screen(screen_name)` runs a saved EQS screen and returns one
+  row per security. Columns are the screen's display labels (`Ticker`,
+  `Market Cap`, ...), not mnemonics, and their units are whatever the
+  screen shows (often millions). To compare the results on other
+  fields, add the yellow key to each ticker (`"AAA US"` becomes
+  `"AAA US Equity"`) and pass them to `bdp`. `as_of="YYYY-MM-DD"` runs
+  the screen point-in-time. Ask the user for the exact screen name;
+  don't guess it.
+- `portfolio_holdings(portfolio_id)` returns PORT / PRTU holdings.
+  The ID is the PRTU ID (`U12345678-46`), not the display name; ask
+  the user for it. `field` picks positions, weights, or the fuller
+  `PORTFOLIO_DATA` (market value, cost). `as_of` backdates.
+
+## Sanity checks before reporting numbers
+
+A wrong number stated confidently is the worst outcome here. Before
+presenting valuation ratios, estimates or anything the user may act on:
+
+1. **Read `sanity_flags`.** `bdp` adds this list when a ratio is a
+   peer outlier (under half or over double the median of the request),
+   a P/E is zero or negative, or money fields in one call differ by
+   10,000x (raw units vs millions). Never drop a flag silently: either
+   resolve it or report it next to the number.
+2. **Recompute outliers from their inputs.** For a forward P/E, pull
+   `BEST_EPS` with the same `BEST_FPERIOD_OVERRIDE` and `PX_LAST`, and
+   check price / EPS. Check the estimate is current: look at
+   `BEST_EPS_4WK_UP` / `BEST_EPS_4WK_DN` (revision counts) and whether
+   a recent split or fiscal-year change could have left the consensus
+   on a different share basis than the price.
+3. **Cross-check against S&P Capital IQ when its tools are in the
+   same chat** (for example `get_consensus_estimates_from_identifiers`,
+   `get_capitalization_from_identifiers`,
+   `get_financial_line_item_from_identifiers`). Do this for any flagged
+   value, and for the headline figures of a comparison the user will
+   present. Match the definitions first: same fiscal period or
+   forward window, same currency, same share basis. Then compare:
+   - within about 10%: normal vendor difference, report the Bloomberg
+     value;
+   - 10% to 20%: report both and name the likely cause (different
+     estimate sets, period alignment);
+   - over 20%: treat the Bloomberg value as unconfirmed. Show both
+     figures, say which inputs differ, and don't build conclusions on
+     it until the user has looked.
+   The two vendors rarely match exactly, so the goal is catching
+   outliers, not reconciling to the penny. If Capital IQ isn't
+   connected, say the figure wasn't cross-checked.
+4. **State what was checked.** One line under the table is enough:
+   which values were flagged, what the recompute or cross-check
+   showed, and anything left unverified.
 
 Setup and registration for Claude Desktop and Claude Code:
 `mcp-server/README.md` in the skill's GitHub repo (sthibod/blpapi-expert).

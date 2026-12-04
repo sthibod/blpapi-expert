@@ -225,6 +225,14 @@ details.
 
 ## Changelog
 
+- **1.5.0 (2026-12-04)**: `blpapi-mcp` 0.3.0 adds `option_surface`
+  (chain, expiry and moneyness filter, and `IVOL_MID` in one call,
+  reported as both percent and decimal), `curve_lookup` and
+  `govt_lookup` (the `//blp/instruments` curve and government lists),
+  and `comp_table` (a peer set, optionally Bloomberg's own
+  `BLOOMBERG_PEERS`, with standard valuation fields, market cap and EV
+  both in millions, a median row and sanity flags).
+  `references/mcp_tools.md` documents all four.
 - **1.4.1 (2026-12-04)**: shortened the SKILL.md description to fit
   claude.ai's 1024-character limit (1.3.0 and 1.4.0 exceeded it and
   failed upload validation). `pack.ps1` and a test now enforce the

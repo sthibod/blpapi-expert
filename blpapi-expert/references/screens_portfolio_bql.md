@@ -10,7 +10,7 @@ Status as of 2026-12-04 (xbbg 1.8.1, blpapi 3.26.10.1):
 |---|---|---|
 | `beqs` (current screen) | Yes | Returns a flattened element tree, not a table. Pivot it (recipe below) |
 | `beqs(asof=...)` | **Broken in xbbg 1.8.1** | Use raw blpapi with the `PiTDate` override |
-| `bport` | Not yet | Shape below comes from the schema and xbbg docs |
+| `bport` | Yes | Flattened tree like `beqs`; needs the `Client` suffix; `REFERENCE_DATE` backdating works |
 | `bql` | Not yet | The API needs its own BQL entitlement; Terminal BQL (BQNT, Excel) does not imply it |
 | ASKBB | Not available | No Desktop API service or xbbg function exposes it |
 
@@ -108,24 +108,58 @@ Verified live: the same screen returned 436 securities as of
 
 ## BPORT: portfolio holdings (PORT / PRTU)
 
-Not yet live-verified. Treat the field names below as candidates and
-confirm them with `blp.fieldInfo([...])` before relying on them.
+Live-verified on xbbg 1.8.1 against a real PRTU portfolio.
 
 ```python
 from xbbg import blp
 
-df = blp.bport("U12345678-1 Client", "PORTFOLIO_MWEIGHT", backend="pandas")
+raw = blp.bport("U12345678-46 Client", "PORTFOLIO_MPOSITION", backend="pandas")
 ```
 
-- The first argument is the portfolio **ID string** from `PRTU<GO>`
-  (format `U<digits>-<n> Client`), not the display name in `PORT`.
-- Fields go through `PortfolioDataRequest` (`securities`, `fields`,
-  `overrides` in `schema_refdata.txt`). xbbg documents
-  `PORTFOLIO_MWEIGHT` and `PORTFOLIO_DATA`; holdings and positions
-  usually come from bulk portfolio fields such as `PORTFOLIO_MEMBER` and
-  `PORTFOLIO_MPOSITION`.
-- You can only read portfolios your login can see in PORT. The request
-  is read-only.
+- **The ID needs the `Client` yellow key**: `"U12345678-46 Client"`. A bare
+  `"U12345678-46"` does not raise; it comes back as rows carrying
+  `BAD_SEC` / `Unknown/Invalid Security` (code 15).
+- **Fields** (all bulk, confirmed with `fieldInfo`):
+
+| Field | Subfields returned |
+|---|---|
+| `PORTFOLIO_MEMBERS` (plural; `PORTFOLIO_MEMBER` does not exist) | `Security` |
+| `PORTFOLIO_MPOSITION` | `Security`, `Position` |
+| `PORTFOLIO_MWEIGHT` | `Security`, `Weight` |
+| `PORTFOLIO_DATA` | `Security`, `Position`, `Market Value`, `Cost`, `Cost Date`, `Cost Fx Rate` |
+
+- **Backdating works**: pass `REFERENCE_DATE="YYYYMMDD"` as a keyword
+  or in `overrides={"REFERENCE_DATE": ...}`. Both forms give the same
+  result, and an older date returned a different holdings list. (Unlike
+  `beqs(asof=)`, nothing here is broken.)
+- **Errors arrive as rows, not exceptions.** A bad ID (`BAD_SEC`) or a
+  bad field (`BAD_FLD` / `Field not valid` / `INVALID_FIELD`) shows up
+  inside the returned frame. Check for them before trusting an empty
+  or short result.
+- You can only read portfolios your login sees in PORT. The request is
+  read-only.
+
+### Return shape: flattened tree, like `beqs`
+
+Columns `path`, `type`, `value_str`, `value_num`, with paths such as
+`securityData[0].fieldData.PORTFOLIO_MPOSITION[3].Position`. Pivot to
+one row per holding (request one bulk field per call so the indexes
+don't collide):
+
+```python
+pat = r"fieldData\.(PORTFOLIO_\w+)\[(\d+)\]\.(.+)$"
+parts = raw["path"].str.extract(pat)
+rows = raw.assign(field=parts[0], idx=parts[1], col=parts[2]).dropna(subset=["idx"])
+rows["val"] = rows["value_num"].where(rows["value_num"].notna(),
+                                      rows["value_str"])
+holdings = (rows.pivot(index="idx", columns="col", values="val")
+                .sort_index(key=lambda s: s.astype(int))
+                .reset_index(drop=True))
+# e.g. columns: Security, Position
+errors = raw[raw["path"].str.contains("securityError|fieldExceptions", regex=True)]
+if not errors.empty:
+    raise ValueError(errors[["path", "value_str"]].to_string())
+```
 
 ## BQL
 

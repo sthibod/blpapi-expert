@@ -111,7 +111,7 @@ See `assets/examples/RefDataTableOverrideExample.py` and `snippets/requestrespon
 | Pick the time window for a VWAP-style field | Field override | `VWAP_START_TIME`, `VWAP_END_TIME` |
 | Pick a specific pricing source / venue | Field override | `PRICING_SOURCE="US"` (or vendor-specific code), verify against `apiflds` |
 | Use a calendar (trading days for a specific country) on historical data | Top-level `calendarCodeOverride` | `calendarCodeOverride="US"` (CDR&lt;GO&gt; codes) |
-| Backdate a screen ("AsOf" date) | Field override | `AS_OF_DATE`, see developer guide §15 |
+| Backdate a screen ("AsOf" date) | Field override on `BeqsRequest` | `PiTDate` = `"YYYYMMDD"` (developer guide §15.7); xbbg 1.8.1's `beqs(asof=)` is broken, see `references/screens_portfolio_bql.md` |
 
 ## Currency: conversion vs hedging, the test 2 lesson
 

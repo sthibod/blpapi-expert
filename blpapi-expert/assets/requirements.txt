@@ -13,7 +13,7 @@
 # For the strongest isolation (blpapi pulled ONLY from Bloomberg's index)
 # plus a live validation step, prefer:  python setup.py
 #
-# Requires Python >= 3.10. A logged-in Bloomberg Terminal is needed at run
+# Requires Python >= 3.11 (xbbg 1.6+). A logged-in Bloomberg Terminal is needed at run
 # time (not for install).
 --extra-index-url https://blpapi.bloomberg.com/repository/releases/python/simple/
 blpapi

@@ -21,7 +21,7 @@ function Test-Python($cmd) {
 $py = Get-Command python -ErrorAction SilentlyContinue
 if (-not (Test-Python $py)) { $py = Get-Command py -ErrorAction SilentlyContinue }
 if (-not (Test-Python $py)) {
-    Write-Error "No working 'python' or 'py' on PATH (the Windows Store alias does not count). Install Python 3.10+ from python.org and re-run."
+    Write-Error "No working 'python' or 'py' on PATH (the Windows Store alias does not count). Install Python 3.11+ from python.org and re-run."
     exit 1
 }
 

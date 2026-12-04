@@ -13,6 +13,8 @@ the Terminal on your PC. It wraps `xbbg` and exposes these tools:
 | `field_search` | FLDS <GO> | Find the right field mnemonic by keyword |
 | `field_info` | FLDS <GO> | Confirm a field exists and see its type |
 | `security_lookup` | Security finder | Find a ticker and yellow key by name |
+| `run_screen` | EQS <GO> | Run a saved equity screen, today or point-in-time |
+| `portfolio_holdings` | PORT / PRTU | Positions, weights or cost data for a portfolio |
 | `usage` | (none) | Today's data usage against the daily budget |
 
 The `blpapi-expert` skill in this repo teaches Claude how to use these
@@ -66,6 +68,8 @@ How the daily budget works:
   today, since Bloomberg limits those as well.
 - `field_search`, `field_info` and `security_lookup` return metadata,
   not market data, so they are not counted.
+- `run_screen` and `portfolio_holdings` count one point per value
+  returned.
 
 ## Install (Windows, on the Terminal PC)
 
@@ -92,6 +96,10 @@ $VPY = "$env:USERPROFILE\blpapi-mcp\venv\Scripts\python.exe"
 ```
 
 `$VPY` is the full Python path the MCP config needs.
+
+(To include your own screen and portfolio in the smoke test, set
+`$env:BLP_SMOKE_SCREEN` to a screen name and `$env:BLP_SMOKE_PORTFOLIO`
+to a PRTU ID first.)
 
 Run the live smoke test. It makes about 30 data points of tiny
 requests through every tool and prints the results:
@@ -141,7 +149,26 @@ separator.
 `--scope user` makes it available in every project on this PC. Check
 it with `claude mcp list`, or run `/mcp` inside a session.
 
+## Sanity flags
+
+`bdp` adds a `sanity_flags` list when something in the result deserves
+a second look. It makes no extra Bloomberg calls:
+
+- a ratio-like field (P/E, yield, margin, EV multiples) under half or
+  over double the median of the securities in the same request (needs
+  three or more);
+- a zero or negative P/E;
+- two money-like fields for one security that differ by 10,000x or
+  more, which usually means one is in raw units and one in millions.
+
+Flags are prompts to check, not verdicts. The skill tells Claude to
+recompute a flagged ratio from its inputs and, when the S&P Capital IQ
+connector is in the same chat, to cross-check it there.
+
 ## Try it
+
+- "Run my EQS screen 'My Value Screen' and compare the 10 largest on EV/EBITDA."
+- "Show the positions in portfolio U12345678-46 and their weights."
 
 - "What are AAPL, MSFT and NVDA's last price, market cap and forward P/E?"
 - "Pull SPX weekly closes for the last two years and summarize drawdowns."

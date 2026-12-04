@@ -16,6 +16,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from . import sanity
 from .guardrails import Limits, LimitExceeded, UsageCounter, check_count, default_usage_path
 
 INSTRUCTIONS = """\
@@ -120,7 +121,7 @@ def _table(rows: list[dict], columns: list[str], max_rows: int) -> dict:
         "rows": [[r.get(c) for c in columns] for r in shown],
         "row_count": len(rows),
         "truncated": truncated,
-        **({"note": f"Showing the first {max_rows} of {len(rows)} rows (BLP_MCP_MAX_ROWS)."}
+        **({"note": f"Showing the first {max_rows} of {len(rows)} rows."}
            if truncated else {}),
     }
 
@@ -222,6 +223,9 @@ async def bdp(
         out["security_errors"] = errors
     if no_data:
         out["no_data"] = no_data
+    flags = sanity.check(rows, flds)
+    if flags:
+        out["sanity_flags"] = flags
     out["usage"] = USAGE.record(points, tks)
     return out
 
@@ -500,6 +504,203 @@ async def security_lookup(
     rows = _records(df)
     out = _table(rows, list(df.columns), max_results)
     out["usage"] = USAGE.summary()
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Screens and portfolios (xbbg returns these as a flattened element tree)
+# ---------------------------------------------------------------------------
+
+def _tree_value(rec: dict) -> Any:
+    num = _clean(rec.get("value_num"))
+    return num if num is not None else _clean(rec.get("value_str"))
+
+
+def _tree_errors(df) -> list[str]:
+    if "path" not in df.columns:
+        return []
+    mask = df["path"].astype(str).str.contains(r"securityError|fieldExceptions|responseError",
+                                               regex=True)
+    msgs = [str(v) for v in df.loc[mask, "value_str"].dropna().tolist()] if mask.any() else []
+    return sorted(set(msgs))
+
+
+def _pivot_tree(df, pattern: str) -> tuple[list[dict], list[str]]:
+    """Rows of a flattened tree -> one dict per array index, columns in first-seen order."""
+    if "path" not in df.columns or df.empty:
+        return [], []
+    parts = df["path"].astype(str).str.extract(pattern)
+    by_idx: dict[int, dict] = {}
+    cols: list[str] = []
+    for (idx, col), rec in zip(parts.itertuples(index=False, name=None),
+                               df.to_dict(orient="records")):
+        if not isinstance(idx, str) or not isinstance(col, str):
+            continue
+        if col not in cols:
+            cols.append(col)
+        by_idx.setdefault(int(idx), {})[col] = _tree_value(rec)
+    return [by_idx[i] for i in sorted(by_idx)], cols
+
+
+def _beqs_point_in_time(screen: str, screen_type: str, group: str | None, yyyymmdd: str):
+    """xbbg 1.8.1 cannot backdate beqs (no asOfDate element); Bloomberg's mechanism
+    is a PiTDate field override on a raw BeqsRequest."""
+    import blpapi
+
+    opts = blpapi.SessionOptions()
+    opts.setServerHost("localhost")
+    opts.setServerPort(8194)
+    session = blpapi.Session(opts)
+    if not session.start():
+        raise RuntimeError("Session not started on localhost:8194")
+    rows: list[dict] = []
+    cols: list[str] = []
+    errors: list[str] = []
+    try:
+        if not session.openService("//blp/refdata"):
+            raise RuntimeError("Failed to open //blp/refdata")
+        req = session.getService("//blp/refdata").createRequest("BeqsRequest")
+        req.set("screenName", screen)
+        req.set("screenType", screen_type)
+        if group and group != "General":
+            req.set("Group", group)
+        ovr = req.getElement("overrides").appendElement()
+        ovr.setElement("fieldId", "PiTDate")
+        ovr.setElement("value", yyyymmdd)
+        session.sendRequest(req)
+        while True:
+            ev = session.nextEvent(10000)
+            if ev.eventType() == blpapi.Event.TIMEOUT:
+                raise RuntimeError("Timed out waiting for the screen")
+            for msg in ev:
+                if msg.hasElement("responseError"):
+                    errors.append(str(msg.getElement("responseError")))
+                if not msg.hasElement("data"):
+                    continue
+                data = msg.getElement("data")
+                if not data.hasElement("securityData"):
+                    continue
+                for sd in data.getElement("securityData").values():
+                    row: dict = {}
+                    if sd.hasElement("security"):
+                        row["security"] = sd.getElementAsString("security")
+                    if sd.hasElement("fieldData"):
+                        for el in sd.getElement("fieldData").elements():
+                            name = str(el.name())
+                            row[name] = None if el.isNull() else _clean(el.getValue())
+                    for c in row:
+                        if c not in cols:
+                            cols.append(c)
+                    rows.append(row)
+            if ev.eventType() == blpapi.Event.RESPONSE:
+                break
+    finally:
+        session.stop()
+    return rows, cols, errors
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def run_screen(
+    screen_name: str,
+    screen_type: Literal["PRIVATE", "GLOBAL"] = "PRIVATE",
+    group: str = "General",
+    as_of: str | None = None,
+) -> dict:
+    """Run a saved Bloomberg equity screen (EQS <GO>, BeqsRequest).
+
+    Returns one row per security. Columns are the screen's own display
+    labels ("Ticker", "Market Cap", ...), not field mnemonics, and change
+    when the screen is edited in EQS. To pull more fields for the
+    results, pass the tickers (add the yellow key) to bdp.
+
+    Args:
+        screen_name: Exactly as EQS shows it.
+        screen_type: PRIVATE for your own screens, GLOBAL for Bloomberg's.
+        group: The EQS folder, if the screen is in one.
+        as_of: YYYY-MM-DD to run the screen point-in-time; default today.
+    """
+    name = screen_name.strip()
+    if not name:
+        raise ToolError("screen_name is required.")
+    _guard(lambda: USAGE.check(1))
+    try:
+        if as_of:
+            d = _parse_date(as_of, "as_of")
+            import asyncio
+            rows, cols, errors = await asyncio.to_thread(
+                _beqs_point_in_time, name, screen_type, group, d.strftime("%Y%m%d"))
+        else:
+            kwargs = {"screen_type": screen_type}
+            if group and group != "General":
+                kwargs["group"] = group
+            df = await _blp().abeqs(name, backend="pandas", **kwargs)
+            errors = _tree_errors(df)
+            rows, cols = _pivot_tree(df, r"^data\.securityData\[(\d+)\]\.(?:fieldData\.)?(.+)$")
+    except ToolError:
+        raise
+    except Exception as exc:
+        raise _bloomberg_error(exc) from exc
+
+    if errors and not rows:
+        raise ToolError(f"Screen {name!r} failed: {'; '.join(errors)}. Check the exact name, "
+                        f"screen_type and group in EQS.")
+    out = _table(rows, cols, LIMITS.max_rows)
+    out["screen"], out["as_of"] = name, as_of or date.today().isoformat()
+    if errors:
+        out["errors"] = errors
+    if not rows:
+        out["note"] = "The screen returned no securities."
+    out["usage"] = USAGE.record(sum(len(r) for r in rows), [])
+    return out
+
+
+PORTFOLIO_FIELDS = Literal["PORTFOLIO_MPOSITION", "PORTFOLIO_MWEIGHT",
+                           "PORTFOLIO_DATA", "PORTFOLIO_MEMBERS"]
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def portfolio_holdings(
+    portfolio_id: str,
+    field: PORTFOLIO_FIELDS = "PORTFOLIO_MPOSITION",
+    as_of: str | None = None,
+) -> dict:
+    """Holdings of a PORT / PRTU portfolio your login can see (PortfolioDataRequest).
+
+    Args:
+        portfolio_id: The PRTU ID, e.g. "U12345678-46" (the " Client" yellow
+            key is added if missing). Not the PORT display name.
+        field: PORTFOLIO_MPOSITION (Security, Position), PORTFOLIO_MWEIGHT
+            (Security, Weight), PORTFOLIO_DATA (Security, Position, Market
+            Value, Cost, Cost Date, Cost Fx Rate) or PORTFOLIO_MEMBERS.
+        as_of: YYYY-MM-DD for holdings on a past date; default today.
+    """
+    pid = portfolio_id.strip()
+    if not pid:
+        raise ToolError("portfolio_id is required.")
+    if not pid.lower().endswith(" client"):
+        pid = f"{pid} Client"
+    kwargs = {}
+    if as_of:
+        kwargs["REFERENCE_DATE"] = _parse_date(as_of, "as_of").strftime("%Y%m%d")
+    _guard(lambda: USAGE.check(1))
+    try:
+        df = await _blp().abport(pid, field, backend="pandas", **kwargs)
+    except ToolError:
+        raise
+    except Exception as exc:
+        raise _bloomberg_error(exc) from exc
+
+    errors = _tree_errors(df)
+    rows, cols = _pivot_tree(df, r"fieldData\.PORTFOLIO_\w+\[(\d+)\]\.(.+)$")
+    if errors and not rows:
+        raise ToolError(f"Portfolio request failed for {pid!r}: {'; '.join(errors)}. Check the "
+                        f"PRTU ID (not the PORT display name) and that your login can see it.")
+    out = _table(rows, cols, LIMITS.max_rows)
+    out["portfolio"], out["field"] = pid, field
+    out["as_of"] = as_of or date.today().isoformat()
+    if errors:
+        out["errors"] = errors
+    out["usage"] = USAGE.record(sum(len(r) for r in rows), [pid])
     return out
 
 

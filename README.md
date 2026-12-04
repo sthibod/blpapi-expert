@@ -73,7 +73,8 @@ Claude Desktop's directory, where Claude Code does not look.)
 To actually run code generated under this skill, you need:
 
 - A Bloomberg Terminal running and logged in on the same machine.
-- Python 3.10 through 3.14 (xbbg 1.x declares `>=3.10,<3.15`).
+- Python 3.11 or newer (xbbg 1.6+ dropped 3.10; on 3.10, pip installs
+  the last 1.5.x release).
 - `blpapi` (Bloomberg's Python SDK, not on PyPI):
   ```bash
   pip install --index-url=https://blpapi.bloomberg.com/repository/releases/python/simple/ blpapi
@@ -126,8 +127,8 @@ your entitlements change.
 
 xbbg 1.x is a Rust-backed rewrite that materially diverges from 0.x
 (return shapes, default backend, available endpoints, kwarg aliases),
-and the 1.x line releases often: 1.2 through 1.4.6 shipped between
-spring and August 2026. Within 1.x, the Excel-shorthand alias table
+and the 1.x line releases often: 1.2 through 1.8.1 shipped between
+spring and November 2026. Within 1.x, the Excel-shorthand alias table
 (`Per`, `Currency`, `Days`, `Fill`) arrived in 1.2.0 and is absent on
 1.1.x and older, where those kwargs are rejected.
 
@@ -147,9 +148,17 @@ no-op on 1.1.x), the Excel-alias table is present on 1.4.6, and
 `LONG_WITH_METADATA` columns, verbatim `bds` subfield columns,
 UTC-tagged intraday timestamps, `bschema` / `bflds` / `fieldInfo`.
 
-Last checked against PyPI on 2026-08-16: xbbg 1.4.6 (released
-2026-08-07), Python `>=3.10,<3.15`, Apache-2.0, source at
-`github.com/xbbg-org/xbbg`, docs at `xbbg.org`.
+Changes from xbbg 1.5 through 1.8.1 are folded in from the upstream
+changelog and have not yet been re-verified live: Python 3.11+, the
+deprecated `ticker` key column (`configure(key_column="security")`),
+the `id` column on `bflds` / `fieldInfo`, typed date and time values
+in `LONG_TYPED` (`value_time`) and `SEMI_LONG`, and delta-based
+subscriptions that end with `BlpSubscriptionDataLossError` on a gap.
+Run `assets/preflight.py` on 1.8.x to confirm the shapes.
+
+Last checked against PyPI on 2026-12-04: xbbg 1.8.1 (released
+2026-11-04), Python `>=3.11`, Apache-2.0, source at
+`github.com/underloam/xbbg`, docs at `xbbg.org`.
 
 ## Repository structure
 
@@ -204,6 +213,17 @@ details.
 
 ## Changelog
 
+- **1.2.0 (2026-12-04)**: catch-up for xbbg 1.5 through 1.8.1, taken
+  from the upstream changelog and not yet verified live. Python floor
+  raised to 3.11 (SKILL.md, README, `setup.py`, `setup.ps1`,
+  `requirements.txt`). Documented the deprecated `ticker` key column
+  and `configure(key_column="security")`, the `id` column on
+  `bflds` / `fieldInfo`, `value_time` in `LONG_TYPED`, typed date/time
+  columns in `SEMI_LONG`, and the subscription changes: delta rows with
+  `__xbbg_present`, skipped empty rows in filtered mode,
+  `BlpSubscriptionDataLossError` on a continuity gap, and the new
+  flush-threshold default of 16. Upstream source link moved to
+  `underloam/xbbg`. Bundle rebuilt.
 - **1.1.2 (2026-08-16)**: verified live on xbbg 1.4.6 (clean venv,
   blpapi 3.26.7.1, pandas 3.0) alongside the desk's 1.1.0, both
   against a logged-in Terminal, using `assets/preflight.py` plus an
@@ -262,7 +282,7 @@ distributed under the terms Bloomberg attaches to its SDK examples
 
 ## Acknowledgments
 
-- [xbbg](https://github.com/xbbg-org/xbbg) (docs at
+- [xbbg](https://github.com/underloam/xbbg) (docs at
   [xbbg.org](https://xbbg.org/)), Apache 2.0, the reason most
   analytical Bloomberg work in Python is one-liners instead of
   Element-tree gymnastics.

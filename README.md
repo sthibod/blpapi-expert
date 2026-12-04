@@ -225,9 +225,12 @@ details.
   flattened `path`/`value_str`/`value_num` shape plus a pivot recipe;
   `beqs(asof=)` is broken on xbbg 1.8.1, so backdating uses raw blpapi
   with the `PiTDate` override, which also corrects `overrides.md`),
-  BPORT and BQL documented but not yet live-verified (API BQL needs its
-  own entitlement), and ASKBB confirmed as unavailable through the
-  Desktop API. Python floor
+  BPORT live-verified (needs the `<id> Client` form, the field is
+  `PORTFOLIO_MEMBERS`, same flattened shape as BEQS, `REFERENCE_DATE`
+  backdating works, and bad IDs or fields come back as rows rather than
+  exceptions), BQL documented but not live-verified because API BQL
+  needs its own entitlement, and ASKBB confirmed as unavailable through
+  the Desktop API. Python floor
   raised to 3.11 (SKILL.md, README, `setup.py`, `setup.ps1`,
   `requirements.txt`). Documented the deprecated `ticker` key column
   and `configure(key_column="security")`, the `id` column on

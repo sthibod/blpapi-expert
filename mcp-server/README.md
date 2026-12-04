@@ -56,9 +56,12 @@ How the daily budget works:
   the estimate would push today's total over the budget. Nothing is
   sent to Bloomberg in that case. After the request it records the
   actual count.
-- Totals are stored in `%LOCALAPPDATA%\blpapi-mcp\usage.json` and reset
-  at local midnight. Claude Desktop and Claude Code share the file, so
-  the budget covers both. Set `BLP_MCP_USAGE_FILE` to move it.
+- Totals are stored in `%LOCALAPPDATA%\blpapi-mcp\usage.json` by
+  default and reset at local midnight. Set `BLP_MCP_USAGE_FILE` to the
+  same plain path (outside `%LOCALAPPDATA%`) in both the Claude Desktop
+  and Claude Code configs, as shown below. Claude Desktop's packaged
+  app redirects `%LOCALAPPDATA%` writes, so without this the two
+  clients keep separate counters.
 - The counter also records how many unique securities were requested
   today, since Bloomberg limits those as well.
 - `field_search`, `field_info` and `security_lookup` return metadata,
@@ -74,23 +77,27 @@ cd "C:\path\to\blpapi-expert"
 python blpapi-expert\assets\setup.py
 ```
 
-Then install the server into the **same** Python:
+Then give the server its own virtual environment, so your other
+scripts keep whatever xbbg version they use. Put it in a plain folder
+under your user profile, **not** under `%LOCALAPPDATA%`: when the
+install runs from inside the Claude Desktop app (a packaged Windows
+app), Windows silently redirects new `%LOCALAPPDATA%` folders into the
+app's private storage, where an app reset deletes them.
 
 ```powershell
-python -m pip install -e .\mcp-server
+python -m venv "$env:USERPROFILE\blpapi-mcp\venv"
+$VPY = "$env:USERPROFILE\blpapi-mcp\venv\Scripts\python.exe"
+& $VPY -m pip install --index-url=https://blpapi.bloomberg.com/repository/releases/python/simple/ blpapi
+& $VPY -m pip install .\mcp-server
 ```
 
-Find that Python's full path. The MCP config needs it:
-
-```powershell
-python -c "import sys; print(sys.executable)"
-```
+`$VPY` is the full Python path the MCP config needs.
 
 Run the live smoke test. It makes about 30 data points of tiny
 requests through every tool and prints the results:
 
 ```powershell
-python -m blpapi_mcp.smoke
+& $VPY -m blpapi_mcp.smoke
 ```
 
 ## Register with Claude Desktop
@@ -105,10 +112,11 @@ python -m blpapi_mcp.smoke
 {
   "mcpServers": {
     "bloomberg": {
-      "command": "C:\\Users\\you\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+      "command": "C:\\Users\\you\\blpapi-mcp\\venv\\Scripts\\python.exe",
       "args": ["-m", "blpapi_mcp"],
       "env": {
-        "BLP_MCP_DAILY_POINTS": "50000"
+        "BLP_MCP_DAILY_POINTS": "50000",
+        "BLP_MCP_USAGE_FILE": "C:\\Users\\you\\blpapi-mcp\\usage.json"
       }
     }
   }
@@ -123,7 +131,7 @@ python -m blpapi_mcp.smoke
 From a terminal on the same PC:
 
 ```powershell
-claude mcp add --env BLP_MCP_DAILY_POINTS=50000 --transport stdio --scope user bloomberg -- "C:\Users\you\AppData\Local\Programs\Python\Python312\python.exe" -m blpapi_mcp
+claude mcp add --env BLP_MCP_DAILY_POINTS=50000 BLP_MCP_USAGE_FILE=C:\Users\you\blpapi-mcp\usage.json --transport stdio --scope user bloomberg -- "C:\Users\you\blpapi-mcp\venv\Scripts\python.exe" -m blpapi_mcp
 ```
 
 `--scope user` makes it available in every project on this PC. Check

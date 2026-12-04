@@ -266,3 +266,15 @@ def test_sanity_flags():
     assert "LOSS BEST_PE_RATIO" in text and "negative" in text
     assert "raw units and others in millions" in text
     assert sanity.check(rows[:2], ["PX_LAST"]) == []
+
+
+def test_security_lookup_pivots_tree(srv):
+    async def ablkp(query, **kw):
+        return _tree([("results[0].security", "AAPL US<equity>"),
+                      ("results[0].description", "Apple Inc (U.S.)"),
+                      ("results[1].security", "AAPL LN<equity>"),
+                      ("results[1].description", "Apple Inc (London)")])
+    srv._BLP.ablkp = ablkp
+    out = payload(call(srv, "security_lookup", {"query": "Apple"}))
+    assert out["columns"] == ["security", "description"]
+    assert out["rows"][0] == ["AAPL US<equity>", "Apple Inc (U.S.)"]

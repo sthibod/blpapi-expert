@@ -20,6 +20,7 @@ desktop.ini
 # Build / staging
 *.zip.tmp
 blpapi-expert-stage/
+mcp-server/build/
 
 # Leftover build zips at the repo root (assets.zip, references.zip, etc.)
 # from earlier iterations, should not ship.

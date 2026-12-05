@@ -1,4 +1,4 @@
-# blpapi-expert
+# blpapi-mcp
 
 Bloomberg for Claude, in two parts:
 

@@ -80,6 +80,9 @@ How the daily budget works:
 
 ## Install (Windows, on the Terminal PC)
 
+First time? [SETUP.md](../SETUP.md) at the repository root walks
+through the whole setup step by step. The short version follows.
+
 You need Python 3.11 or newer with `blpapi` and `xbbg` working. The
 skill's setup script handles that and checks the Terminal connection:
 

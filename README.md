@@ -47,16 +47,24 @@ out-of-scope; the skill says so and asks before extrapolating.
 
 ## Install
 
+**New here? Follow [SETUP.md](SETUP.md).** It walks through the
+skill, the live Bloomberg tools, the Claude Desktop config, a smoke
+test, what differs per Bloomberg user, and troubleshooting.
+
 The skill is shipped as a single `blpapi-expert.skill` file (a zip
 bundle) at the repository root.
+Direct download:
+[blpapi-expert.skill](https://github.com/sthibod/blpapi-expert/raw/main/blpapi-expert.skill).
 
 ### In Claude.ai (recommended for most users)
 
-1. Download `blpapi-expert.skill`.
-2. Open a Claude.ai chat, drag the file into the conversation.
-3. Confirm install when prompted.
-4. Restart any open Claude sessions for them to pick up the install.
-   New sessions started after install pick it up automatically.
+1. Turn on code execution: Settings > Capabilities > "Code execution
+   and file creation".
+2. Go to Customize > Skills, click **+**, then **Create skill** >
+   **Upload a skill**, and choose `blpapi-expert.skill` (rename it to
+   `.zip` if the file picker won't accept it).
+3. Make sure the skill's toggle is on. New chats pick it up
+   automatically.
 
 ### In Claude Code
 
@@ -176,6 +184,7 @@ Last checked against PyPI on 2026-12-04: xbbg 1.8.1 (released
 ```
 .
 ├── README.md                       # this file
+├── SETUP.md                        # step-by-step setup for new users
 ├── LICENSE                         # MIT
 ├── pack.ps1                        # PowerShell, repackage the .skill bundle
 ├── blpapi-expert/                  # the skill source, folder version
@@ -225,6 +234,13 @@ details.
 
 ## Changelog
 
+- **1.5.1 (2026-12-05)**: added `SETUP.md`, a step-by-step guide for
+  a new user with their own Terminal (prerequisites, venv install,
+  Claude Desktop and Claude Code registration, smoke test, per-user
+  differences, Bloomberg Desktop API terms, troubleshooting). README
+  install steps now match claude.ai's current Customize > Skills
+  upload flow and link the bundle directly. The saved-screen examples
+  use a placeholder name. Bundle rebuilt.
 - **1.5.0 (2026-12-04)**: `blpapi-mcp` 0.3.0 adds `option_surface`
   (chain, expiry and moneyness filter, and `IVOL_MID` in one call,
   reported as both percent and decimal), `curve_lookup` and

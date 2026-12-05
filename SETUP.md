@@ -57,12 +57,12 @@ versions.
 ## 2. Install the skill in claude.ai
 
 1. Download the skill file directly:
-   **[blpapi-expert.skill](https://github.com/sthibod/blpapi-expert/raw/main/blpapi-expert.skill)**.
+   **[blpapi-expert.skill](https://github.com/sthibod/blpapi-mcp/raw/main/blpapi-expert.skill)**.
    If you'll also install the live tools, download the whole
    repository instead (it includes the same file): on GitHub, click
    **Code > Download ZIP** and unzip it, or run
-   `git clone https://github.com/sthibod/blpapi-expert`. Put it in an
-   ordinary folder, for example `C:\Users\<you>\blpapi-expert`.
+   `git clone https://github.com/sthibod/blpapi-mcp`. Put it in an
+   ordinary folder, for example `C:\Users\<you>\repos\blpapi-mcp`.
 2. In claude.ai (browser or Claude Desktop), go to **Customize > Skills**.
 3. Click **+**, then **Create skill**, then **Upload a skill**.
 4. Choose `blpapi-expert.skill`. If
@@ -93,7 +93,7 @@ The server gets its own virtual environment ("venv") so it can't
 break, or be broken by, any other Python scripts you run.
 
 ```powershell
-cd "C:\Users\<you>\blpapi-expert"
+cd "C:\Users\<you>\repos\blpapi-mcp"
 py -m venv "$env:USERPROFILE\blpapi-mcp\venv"
 $VPY = "$env:USERPROFILE\blpapi-mcp\venv\Scripts\python.exe"
 & $VPY --version
@@ -273,7 +273,7 @@ unsure about a use.
 ## 7. Updating
 
 ```powershell
-cd "C:\Users\<you>\blpapi-expert"
+cd "C:\Users\<you>\repos\blpapi-mcp"
 git pull                     # or download the ZIP again
 $VPY = "$env:USERPROFILE\blpapi-mcp\venv\Scripts\python.exe"
 & $VPY -m pip install --upgrade .\mcp-server

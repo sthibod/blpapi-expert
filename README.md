@@ -87,7 +87,7 @@ test, what differs per Bloomberg user, and troubleshooting.
 The skill is shipped as a single `blpapi-expert.skill` file (a zip
 bundle) at the repository root.
 Direct download:
-[blpapi-expert.skill](https://github.com/sthibod/blpapi-expert/raw/main/blpapi-expert.skill).
+[blpapi-expert.skill](https://github.com/sthibod/blpapi-mcp/raw/main/blpapi-expert.skill).
 
 ### In Claude.ai (recommended for most users)
 

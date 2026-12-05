@@ -1,16 +1,49 @@
 # blpapi-expert
 
-A [Claude Skill](https://www.anthropic.com/news/claude-skills) that
-makes Claude reliably good at writing Bloomberg API (`blpapi` /
-`xbbg`) code.
+Bloomberg for Claude, in two parts:
 
-Without this skill, Claude tends to fabricate plausible-looking but
-wrong field names, override names, request shapes, and Element-tree
-parsing patterns. With it loaded, Claude defaults to the canonical
-patterns, consults bundled Bloomberg schema dumps before guessing,
-and cites references for non-obvious choices.
+1. **A local Bloomberg MCP server** (`mcp-server/`, `blpapi-mcp`) that
+   gives Claude Desktop and Claude Code 15 live tools on the PC where
+   your Bloomberg Terminal is logged in: reference, historical, bulk
+   and intraday data, field and security lookup, saved EQS screens,
+   PORT holdings, option surfaces, curve and government bond lookup,
+   peer comp tables, and a usage meter. Per-call caps and a daily
+   data budget keep usage in check, and it runs over stdio only, so
+   the data never leaves your PC.
+2. **A companion skill** (`blpapi-expert.skill`) that tells Claude when
+   to call those tools, which fields and overrides to use, how to read
+   the results, and how to write correct `blpapi` / `xbbg` code when a
+   script is the better answer.
 
-## What it covers
+The skill also works on its own, anywhere Claude runs, for writing
+Bloomberg code. **To set up both, follow [SETUP.md](SETUP.md).**
+
+### Live tools
+
+| Tool | Bloomberg equivalent |
+|---|---|
+| `bdp`, `bdh`, `bds` | BDP, BDH, BDS |
+| `intraday_bars`, `intraday_ticks` | Intraday bar and tick requests |
+| `field_search`, `field_info` | FLDS |
+| `security_lookup` | Security finder |
+| `run_screen` | EQS (saved screens, point-in-time) |
+| `portfolio_holdings` | PORT / PRTU |
+| `option_surface` | OMON / OVDV inputs |
+| `curve_lookup`, `govt_lookup` | CRVF, government bond finder |
+| `comp_table` | RV-style peer valuation table |
+| `usage` | Today's data usage against the daily budget |
+
+Details, guardrails and the daily budget: [`mcp-server/README.md`](mcp-server/README.md).
+
+### Why the skill
+
+Without it, Claude tends to fabricate plausible-looking but wrong
+field names, override names, request shapes, and Element-tree parsing
+patterns. With it loaded, Claude defaults to the canonical patterns,
+consults bundled Bloomberg schema dumps before guessing, and cites
+references for non-obvious choices.
+
+## What the skill covers
 
 - **Reference data** (`bdp`): point-in-time fields, fundamentals,
   identifier crosswalks
@@ -54,7 +87,7 @@ test, what differs per Bloomberg user, and troubleshooting.
 The skill is shipped as a single `blpapi-expert.skill` file (a zip
 bundle) at the repository root.
 Direct download:
-[blpapi-expert.skill](https://github.com/sthibod/blpapi-expert/raw/main/blpapi-expert.skill).
+[blpapi-expert.skill](https://github.com/sthibod/blpapi-mcp/raw/main/blpapi-expert.skill).
 
 ### In Claude.ai (recommended for most users)
 
@@ -76,15 +109,16 @@ on Windows. The skill loads on next session start.
 (Note: `%USERPROFILE%\.claude`, not `%APPDATA%\Claude` -- the latter is
 Claude Desktop's directory, where Claude Code does not look.)
 
-### Live tools (optional): local Bloomberg MCP server
+### Live tools: local Bloomberg MCP server
 
 `mcp-server/` holds a small MCP server that lets Claude Desktop or
 Claude Code on the Terminal PC call Bloomberg directly (`bdp`, `bdh`,
 `bds`, intraday bars and ticks, field search, security lookup, saved
-screens, portfolio holdings), with
-per-call caps and a daily usage budget. It runs locally over stdio
+screens, portfolio holdings, option surfaces, curve and government
+bond lookup, comp tables), with per-call caps and a daily usage
+budget. It runs locally over stdio
 only. The skill tells Claude when to call those tools and when to
-write code instead. Setup and registration: `mcp-server/README.md`.
+write code instead. Setup and registration: [SETUP.md](SETUP.md) and `mcp-server/README.md`.
 
 ## Prerequisites
 
